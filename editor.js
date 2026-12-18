@@ -66,4 +66,9 @@ el("backup").onclick=()=>{download("content-backup.json",JSON.stringify(data,nul
 function valid(d){return d&&d.version===1&&d.site&&typeof d.site.title==="string"&&Array.isArray(d.domains)&&d.exams&&["oge","ege","vpr"].every(k=>d.exams[k]&&d.exams[k].numberModels&&/^https:\/\//.test(d.exams[k].official))&&["topics","tasks","materials","products"].every(k=>Array.isArray(d[k])&&d[k].every(x=>x&&typeof x.id==="string")&&new Set(d[k].map(x=>x.id)).size===d[k].length)&&d.topics.every(t=>typeof t.title==="string"&&Array.isArray(t.exams)&&Array.isArray(t.grades))&&d.tasks.every(t=>d.topics.some(x=>x.id===t.topicId)&&types[t.type]&&typeof t.prompt==="string"&&typeof t.explanation==="string"&&t.explanation.trim()&&(t.type==="single"||t.type==="multi"?Array.isArray(t.options)&&t.options.length>1:t.type==="gaps"?Array.isArray(t.items)&&Array.isArray(t.answer)&&t.items.length===t.answer.length:true))}
 el("import").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const next=JSON.parse(await file.text());if(!valid(next))throw Error("Некорректная структура резервной копии.");if(dirty&&!confirm("Заменить текущую редактируемую копию?"))return;data=next;selected="";dirty=true;note("Резервная копия загружена. Изменения не опубликованы.");render()}catch(error){note("Ошибка импорта: "+error.message)}finally{e.target.value=""}};
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
+// Прямые переходы из дэшборда автора в нужную вкладку и запись.
+const params=new URLSearchParams(location.search);
+const requestedTab=params.get("tab"), requestedId=params.get("id");
+if(Object.hasOwn(kinds,requestedTab))current=requestedTab;
+if(Array.isArray(data[current])&&requestedId&&data[current].some(x=>x.id===requestedId))selected=requestedId;
 render();

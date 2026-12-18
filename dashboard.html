@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Дэшборд автора — Русский язык</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="dashboard.css">
+  <script defer src="content.js"></script>
+  <script defer src="dashboard.js"></script>
+</head>
+<body class="dashboard">
+  <a class="skip" href="#overview">Перейти к содержанию</a>
+  <header class="dash-header">
+    <div class="dash-header-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">Аа</span><span><strong id="dash-brand">Русский язык</strong><small>Панель автора</small></span></a>
+      <a class="btn secondary dash-site" href="index.html">Открыть сайт ↗</a>
+    </div>
+  </header>
+  <div class="dash-layout">
+    <aside class="dash-sidebar">
+      <nav aria-label="Навигация по панели автора">
+        <a href="#overview" aria-current="location">Обзор</a>
+        <a href="#bank">База материалов</a>
+        <a href="#exams">Экзамены</a>
+        <a href="#quality">Контроль наполнения</a>
+        <a href="#analytics">Статистика учеников</a>
+        <a href="#publication">Публикация</a>
+      </nav>
+      <div class="dash-sidebar-bottom">
+        <a class="btn quiet" href="editor.html">Открыть редактор</a>
+      </div>
+    </aside>
+    <main class="dash-main" id="overview">
+      <div class="dash-welcome">
+        <div><h1>Дэшборд автора</h1><p id="dash-owner" class="lead">Обзор учебной базы и управление материалами</p></div>
+        <a class="btn" href="editor.html?tab=tasks">+ Добавить задание</a>
+      </div>
+      <div class="dash-notice"><strong>Опубликованная база</strong><p>Это открытая редакционная панель. Сведения о школьниках здесь не хранятся. Изменения из редактора вступают в силу только после обновления файла на GitHub.</p></div>
+      <div id="metrics" class="dash-metrics" aria-label="Сводка по учебному содержанию"></div>
+      <section class="dash-section" aria-labelledby="create-heading">
+        <div class="dash-section-heading"><h2 id="create-heading">Быстрые действия</h2></div>
+        <div class="dash-actions">
+          <a href="editor.html?tab=topics" class="dash-action"><strong>+ Учебная тема</strong><small>Правило, примеры и алгоритм</small></a>
+          <a href="editor.html?tab=tasks" class="dash-action"><strong>+ Задание</strong><small>Упражнение и объяснение</small></a>
+          <a href="editor.html?tab=materials" class="dash-action"><strong>+ Материал</strong><small>Для ученика или учителя</small></a>
+          <a href="editor.html?tab=products" class="dash-action"><strong>+ Продукт</strong><small>Авторское пособие или курс</small></a>
+          <a href="editor.html?tab=models" class="dash-action"><strong>Экзаменационные связи</strong><small>Номера заданий и год</small></a>
+          <a href="editor.html?tab=site" class="dash-action"><strong>Профиль автора</strong><small>Имя и описание ресурса</small></a>
+        </div>
+      </section>
+      <section id="bank" class="dash-section" aria-labelledby="bank-heading">
+        <div class="dash-section-heading"><h2 id="bank-heading">База материалов</h2><a href="editor.html">В редактор →</a></div>
+        <div class="dash-panel">
+          <div class="dash-bank-controls">
+            <label class="field">Тип содержимого<select id="bank-type"><option value="all">Всё содержимое</option><option value="topics">Учебные темы</option><option value="tasks">Задания</option><option value="materials">Материалы</option><option value="products">Продукты</option></select></label>
+            <label class="field">Поиск<input type="search" id="bank-search" placeholder="Название, формулировка, ID"></label>
+          </div>
+          <div class="dash-bank-summary" id="bank-count" role="status" aria-live="polite"></div>
+          <div id="bank-list" class="dash-records"></div>
+        </div>
+      </section>
+      <section id="exams" class="dash-section" aria-labelledby="exams-heading">
+        <div class="dash-section-heading"><h2 id="exams-heading">Экзаменационные разделы</h2><a href="editor.html?tab=models">Настроить связи →</a></div>
+        <div id="exam-overview" class="dash-exams"></div>
+        <p class="small muted dash-footnote">Одна тема или задание может использоваться в нескольких направлениях. Наличие тематической связи не означает соответствия конкретному номеру экзамена.</p>
+      </section>
+      <section id="quality" class="dash-section" aria-labelledby="quality-heading">
+        <div class="dash-section-heading"><h2 id="quality-heading">Контроль наполнения</h2></div>
+        <div class="dash-two">
+          <div class="dash-panel"><h3>Проверка базы</h3><div id="quality-list" class="dash-checks"></div></div>
+          <div class="dash-panel"><h3>Разделы русского языка</h3><p class="small muted">Количество опубликованных тем в каждом разделе.</p><div id="domain-list" class="dash-domains"></div></div>
+        </div>
+      </section>
+      <section id="analytics" class="dash-section" aria-labelledby="analytics-heading">
+        <div class="dash-section-heading"><h2 id="analytics-heading">Статистика учеников</h2></div>
+        <div class="dash-panel">
+          <p>Учёт пользователей и посещаемости пока не подключён. После настройки защищённой базы здесь можно будет видеть учебную статистику.</p>
+          <div class="dash-analytics">
+            <div><span class="muted small">Зарегистрированные ученики</span><strong>—</strong><span class="small muted">Нет данных</span></div>
+            <div><span class="muted small">Выполненные задания</span><strong>—</strong><span class="small muted">Нет данных</span></div>
+            <div><span class="muted small">Успеваемость</span><strong>—</strong><span class="small muted">Нет данных</span></div>
+          </div>
+        </div>
+      </section>
+      <section id="publication" class="dash-section" aria-labelledby="publication-heading">
+        <div class="dash-section-heading"><h2 id="publication-heading">Публикация и резервные копии</h2></div>
+        <div class="dash-panel">
+          <ol class="dash-steps"><li>Внесите изменения в редакторе и сохраните их в текущей копии.</li><li>Выгрузите content.js и сохраните резервную копию JSON.</li><li>Передайте файл для обновления GitHub. После публикации дэшборд пересчитает все показатели.</li></ol>
+          <div class="row"><a class="btn" href="editor.html">Редактор материалов</a><button type="button" class="btn secondary" id="download-backup">Скачать опубликованную базу JSON</button><a class="btn quiet" href="https://github.com/ainurhadeev-ops/russian-language">Репозиторий GitHub ↗</a></div>
+          <p class="small muted" id="backup-status" role="status"></p>
+        </div>
+      </section>
+      <footer class="dash-footer">Русский язык · Панель автора</footer>
+    </main>
+  </div>
+  <noscript><p class="shell">Для отображения учебной базы включите JavaScript.</p></noscript>
+</body>
+</html>

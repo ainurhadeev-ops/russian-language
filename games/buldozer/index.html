@@ -171,6 +171,7 @@
             <input type="text" id="word1-input" placeholder="Оставьте пустым — случайное слово">
             <label>Слово для Игрока 2:</label>
             <input type="text" id="word2-input" placeholder="Оставьте пустым — случайное слово">
+            <p style="font-size:13px;color:#bbb;margin-top:8px;line-height:1.4">В дуэли слова одинаковой длины. Если вводите оба слова вручную, укажите одинаковое количество букв.</p>
             <div class="toggle-row">
                 <input type="checkbox" id="hide-missing-toggle">
                 <label for="hide-missing-toggle">Скрывать пропущенные буквы звёздочками</label>
@@ -196,7 +197,7 @@
         const WORLD_H = 1080;
         const TILE = 40;
         const PLAYER_SIZE = 44;
-        const MOVE_SPEED = 3.5;
+        const MOVE_SPEED = 4.375; // +25% относительно 3.5
         const TOP_MARGIN = 56;
         const WAREHOUSE_COOLDOWN = 3600;
         const MAGNET_INTERVAL = 5400; // 1.5 минуты при 60 FPS (90 * 60)
@@ -227,11 +228,27 @@
         let magnetFlash = 0;   // короткая вспышка при срабатывании
         const magnetPos = { x: WORLD_W / 2, y: WORLD_H / 2 };
 
-        const WORD_GROUPS = {
-            3: ['КОТ', 'ДОМ', 'СОК', 'ЛЕС', 'МИР', 'СЫР', 'НОС', 'РАК'],
-            4: ['МОРЕ', 'ЗИМА', 'ВЕСНА', 'КНИГА', 'СТОЛ', 'ОКНО', 'РОЗА', 'ЛИСА'],
-            5: ['ВЕСНА', 'КНИГА', 'СОБАКА', 'МАШИНА', 'ЯБЛОКО', 'ТЕЛЕФОН']
-        };
+        const WORDS = [
+            // 20 исходных слов без дублей
+            'КОТ', 'ДОМ', 'СОК', 'ЛЕС', 'МИР', 'СЫР', 'НОС', 'РАК', 'МОРЕ', 'ЗИМА',
+            'ВЕСНА', 'КНИГА', 'СТОЛ', 'ОКНО', 'РОЗА', 'ЛИСА', 'СОБАКА', 'МАШИНА', 'ЯБЛОКО', 'ТЕЛЕФОН',
+            // 100 новых слов
+            'МАК', 'САД', 'ЛУК', 'ДУБ', 'СОН', 'РОТ', 'КИТ', 'БАК', 'БОК', 'ВЕК',
+            'РИС', 'ЖУК', 'СУП', 'ПАР', 'ЧАС', 'ЛЁД', 'ЙОД', 'ЗАЛ', 'МЕЛ', 'ШАР',
+            'РЕКА', 'ГОРА', 'ПОЛЕ', 'НЕБО', 'ЗВОН', 'КЛЮЧ', 'МОСТ', 'СНЕГ', 'ГРОМ', 'ЛИСТ',
+            'ЛУНА', 'ПЛАЩ', 'ПЕЧЬ', 'КОНЬ', 'СЛОН', 'ВОЛК', 'УТКА', 'РЫБА', 'КРАБ', 'ЦИРК',
+            'ПЕСОК', 'ТРАВА', 'ВЕТЕР', 'КАПЛЯ', 'СКАЛА', 'ПТИЦА', 'ЗЕБРА', 'БЕЛКА', 'МЫШКА', 'КОШКА',
+            'ЛОДКА', 'ПАРТА', 'ЧАШКА', 'ЛОЖКА', 'ВИЛКА', 'САХАР', 'БАТОН', 'ГРУША', 'СЛИВА', 'ЛИМОН',
+            'ОБЛАКО', 'СОЛНЦЕ', 'РАДУГА', 'БЕРЁЗА', 'КАЛИНА', 'МАЛИНА', 'РЯБИНА', 'ОРЕШЕК', 'ОГУРЕЦ', 'КОРОВА',
+            'ЛОШАДЬ', 'СВИНЬЯ', 'КРОЛИК', 'ПАУЧОК', 'БАРСУК', 'СИНИЦА', 'СОРОКА', 'ВОРОНА', 'КНИЖКА', 'СУНДУК',
+            'РОМАШКА', 'МОРКОВЬ', 'КАПУСТА', 'ЖУРАВЛЬ', 'МЕДВЕДЬ', 'МУРАВЕЙ', 'ВОРОБЕЙ', 'ПИНГВИН', 'ДЕЛЬФИН', 'КАРТИНА',
+            'ТЕТРАДЬ', 'УЧЕБНИК', 'ЛИНЕЙКА', 'АЛФАВИТ', 'КОРАБЛЬ', 'САМОЛЁТ', 'ТРАМВАЙ', 'АВТОБУС', 'МОЛОТОК', 'ФОНАРИК'
+        ];
+        // Фактическое число букв определяет группу — ручных ошибок больше нет.
+        const WORD_GROUPS = Object.create(null);
+        for (const word of WORDS) {
+            (WORD_GROUPS[word.length] ||= []).push(word);
+        }
         const ALPHABET = 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЭЮЯ';
 
         function rectsIntersect(a, b) {
@@ -240,33 +257,43 @@
         }
         function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 
+        function pickWord(list) {
+            return list[Math.floor(Math.random() * list.length)];
+        }
+
+        function matchingWords(word) {
+            return (WORD_GROUPS[word.length] || []).filter(w => w !== word);
+        }
+
+        function validateWordPair(w1, w2, count) {
+            if (count !== 2) return '';
+            if (w1 && w2 && w1.length !== w2.length) {
+                return 'В дуэли слова должны содержать одинаковое количество букв. Введи два слова одинаковой длины.';
+            }
+            if (!!w1 !== !!w2 && matchingWords(w1 || w2).length === 0) {
+                return 'В банке нет другого слова такой длины. Введи второе слово с таким же количеством букв.';
+            }
+            return '';
+        }
+
         function chooseWords() {
-            const all = [].concat(...Object.values(WORD_GROUPS));
-            const w1 = customWords[0] ? customWords[0].toUpperCase() : null;
-            const w2 = customWords[1] ? customWords[1].toUpperCase() : null;
-            if (w1 && w2) return [w1, w2];
-            if (w1) {
-                const candidates = all.filter(w => w.length === w1.length && w !== w1);
-                const pick = candidates.length > 0
-                    ? candidates[Math.floor(Math.random() * candidates.length)]
-                    : all[Math.floor(Math.random() * all.length)];
-                return [w1, pick];
+            const w1 = customWords[0].toUpperCase();
+            const w2 = customWords[1].toUpperCase();
+
+            if (playerCount === 1 && w1) return [w1, w1];
+            if (playerCount === 2) {
+                const error = validateWordPair(w1, w2, playerCount);
+                if (error) throw new Error(error);
+                if (w1 && w2) return [w1, w2];
+                if (w1) return [w1, pickWord(matchingWords(w1))];
+                if (w2) return [pickWord(matchingWords(w2)), w2];
             }
-            if (w2) {
-                const candidates = all.filter(w => w.length === w2.length && w !== w2);
-                const pick = candidates.length > 0
-                    ? candidates[Math.floor(Math.random() * candidates.length)]
-                    : all[Math.floor(Math.random() * all.length)];
-                return [pick, w2];
-            }
-            const lengths = Object.keys(WORD_GROUPS).map(Number);
-            const chosenLength = lengths[Math.floor(Math.random() * lengths.length)];
-            const group = WORD_GROUPS[chosenLength].slice();
-            for (let i = group.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [group[i], group[j]] = [group[j], group[i]];
-            }
-            return [group[0], group[1]];
+
+            const lengths = Object.keys(WORD_GROUPS).filter(n => WORD_GROUPS[n].length >= 2);
+            const group = WORD_GROUPS[pickWord(lengths)];
+            const first = pickWord(group);
+            const second = pickWord(group.filter(w => w !== first));
+            return [first, second];
         }
 
         function generateMissing(word) {
@@ -1080,10 +1107,13 @@
             const w2 = document.getElementById('word2-input').value.trim().toUpperCase();
             if (w1 && !/^[А-ЯЁ]+$/.test(w1)) { alert('Слово 1: только русские буквы'); return; }
             if (w2 && !/^[А-ЯЁ]+$/.test(w2)) { alert('Слово 2: только русские буквы'); return; }
+            const count = parseInt(document.querySelector('input[name="player-count"]:checked').value);
+            const error = validateWordPair(w1, w2, count);
+            if (error) { alert(error); return; }
             customWords = [w1, w2];
             hideMissing = document.getElementById('hide-missing-toggle').checked;
             mode = document.querySelector('input[name="game-mode"]:checked').value;
-            playerCount = parseInt(document.querySelector('input[name="player-count"]:checked').value);
+            playerCount = count;
             closeSettings();
             createLevel();
         }

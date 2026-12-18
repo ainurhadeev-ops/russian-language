@@ -7,8 +7,9 @@ import { dirname, resolve } from 'node:path';
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const COOKIE='__Host-owner_session';
 const TEN_MIN=600_000, THIRTY_MIN=1_800_000;
-const PUBLIC=new Set(['/','/index.html','/style.css','/app.js','/content.js']);
-const PRIVATE=new Set(['/dashboard.html','/dashboard.css','/dashboard.js','/editor.html','/editor.js']);
+const SITE_URL='https://ainurhadeev-ops.github.io/russian-language/';
+const PUBLIC=new Set(['/style.css']);
+const PRIVATE=new Set(['/dashboard.html','/dashboard.css','/dashboard.js','/editor.html','/editor.js','/content.js']);
 const MIMES={html:'text/html; charset=utf-8',js:'application/javascript; charset=utf-8',css:'text/css; charset=utf-8'};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ESC=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -22,10 +23,10 @@ const headers={
   'Permissions-Policy':'camera=(), microphone=(), geolocation=()'
 };
 const logoutForm='<form method="post" action="/logout"><button type="submit" class="btn quiet">Выйти</button></form>';
-const page=(title,body)=>'<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+ESC(title)+' — Русский язык</title><link rel="stylesheet" href="/style.css"></head><body><header class="header"><div class="shell header-inner"><a class="brand" href="/"><span class="brand-mark">Аа</span><strong>Русский язык</strong></a><a href="/">На сайт →</a></div></header><main class="shell main"><div class="panel" style="max-width:460px;margin:12px auto"><h1 style="font-size:30px">'+ESC(title)+'</h1>'+body+'</div></main></body></html>';
+const page=(title,body)=>'<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+ESC(title)+' — Русский язык</title><link rel="stylesheet" href="/style.css"></head><body><header class="header"><div class="shell header-inner"><a class="brand" href="'+SITE_URL+'"><span class="brand-mark">Аа</span><strong>Русский язык</strong></a><a href="'+SITE_URL+'">На сайт →</a></div></header><main class="shell main"><div class="panel" style="max-width:460px;margin:12px auto"><h1 style="font-size:30px">'+ESC(title)+'</h1>'+body+'</div></main></body></html>';
 const message=s=>s?'<p class="status bad" role="alert">'+ESC(s)+'</p>':'';
 const loginPage=error=>page('Вход владельца','<p class="lead">Вход только для владельца платформы. Учебные материалы доступны без регистрации.</p>'+message(error)+'<form method="post" action="/login"><label class="field">Электронная почта<input type="email" name="email" autocomplete="username" maxlength="254" required></label><label class="field">Пароль<input type="password" name="password" autocomplete="current-password" maxlength="1024" required></label><button class="btn" type="submit" style="width:100%">Продолжить</button></form>');
-const inactive=()=>page('Кабинет автора','<p class="lead">Защищённый вход ещё не запущен. Учебные материалы открыты.</p><a class="btn secondary" href="/">Вернуться на сайт</a>');
+const inactive=()=>page('Кабинет автора','<p class="lead">Защищённый вход ещё не запущен. Учебные материалы открыты.</p><a class="btn secondary" href="'+SITE_URL+'">Вернуться на сайт</a>');
 const verifyPage=(session,error)=>page(session.pending?'Подключение второго фактора':'Подтверждение входа',message(error)+(session.pending?'<p>Открой приложение-аутентификатор и добавь новую учётную запись вручную: тип — по времени (TOTP), название — «Русский язык». Введи этот секрет только в приложение:</p><p class="note prewrap" style="user-select:all;word-break:break-all">'+ESC(session.pending.secret)+'</p><p class="small danger">Никому не сообщай этот секрет и не отправляй скриншоты. После настройки введи код из приложения.</p>':'<p class="lead">Введи текущий шестизначный код из приложения-аутентификатора.</p>')+'<form method="post" action="/mfa/verify"><label class="field">Код подтверждения<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><button class="btn" type="submit" style="width:100%">Подтвердить</button></form><div class="section">'+logoutForm+'</div>');
 const enrollPage=()=>page('Двухфакторная аутентификация','<p class="lead">Чтобы открыть панель владельца, необходимо подключить приложение-аутентификатор. Это потребуется один раз.</p><form method="post" action="/mfa/enroll"><button class="btn" type="submit">Настроить второй фактор</button></form><div class="section">'+logoutForm+'</div>');
 const unavailable=()=>page('Вход недоступен','<p role="alert">Сервер авторизации временно недоступен или проверка прав не пройдена. Попробуй снова позже.</p><a href="/login">Вернуться к входу</a>');
@@ -74,16 +75,18 @@ export function createHandler({env=process.env,fetcher=globalThis.fetch,now=Date
   const otherVerified=items=>items.some(f=>f.status==='verified'&&f.factor_type!=='totp');
   const revoke=async token=>{try{await api('/auth/v1/logout?scope=local',{method:'POST',token})}catch{/* local session is removed regardless */}};
   async function serve(res,path,protectedRoute){
-    const file=path==='/'?'index.html':path.slice(1);const ext=file.split('.').pop();
+    const file=path.slice(1);const ext=file.split('.').pop();
     let data=await readFile(resolve(ROOT,file));
     if(protectedRoute&&ext==='html'){
-      let html=data.toString('utf8');
+      let html=data.toString('utf8').replaceAll('href="index.html','href="'+SITE_URL);
       if(file==='dashboard.html'){
         html=html.replace('Открыть сайт ↗</a>','Открыть сайт ↗</a>'+logoutForm).replace('Это открытая редакционная панель. Сведения о школьниках здесь не хранятся.','Вход владельца подтверждён сервером и вторым фактором. Сведения о школьниках здесь пока не хранятся.');
       }else if(file==='editor.html'){
         html=html.replace('На сайт →</a>','На сайт →</a>'+logoutForm);
       }
       data=html;
+    }else if(file==='dashboard.js'){
+      data=data.toString('utf8').replaceAll('index.html',SITE_URL);
     }
     out(res,200,data,MIMES[ext]);
   }
@@ -91,10 +94,12 @@ export function createHandler({env=process.env,fetcher=globalThis.fetch,now=Date
     try{
       const path=new URL(req.url,'http://local.invalid').pathname,method=req.method;
       prune();
+      if(method==='GET'&&path==='/')return redirect(res,'/dashboard.html');
+      if(method==='GET'&&path==='/index.html')return redirect(res,SITE_URL);
       if(method==='GET'&&PUBLIC.has(path))return await serve(res,path,false);
       if(method==='GET'&&path==='/health')return out(res,200,'ok','text/plain; charset=utf-8');
       const isAuthPath=path==='/login'||path==='/logout'||path==='/mfa'||path==='/mfa/enroll'||path==='/mfa/verify'||PRIVATE.has(path);
-      if(!isAuthPath)return out(res,404,page('Страница не найдена','<a href="/">На сайт</a>'));
+      if(!isAuthPath)return out(res,404,page('Страница не найдена','<a href="'+SITE_URL+'">На сайт</a>'));
       if(!cfg.enabled)return out(res,503,inactive());
       if(method!=='GET'&&method!=='POST')return out(res,405,'','text/plain; charset=utf-8');
       // Reject cross-origin form submissions, including login CSRF.
@@ -161,7 +166,7 @@ export function createHandler({env=process.env,fetcher=globalThis.fetch,now=Date
           return out(res,401,verifyPage(s.item,'Код не принят. Проверь время на телефоне и попробуй новый код.'));
         }
       }
-      return out(res,404,page('Страница не найдена','<a href="/">На сайт</a>'));
+      return out(res,404,page('Страница не найдена','<a href="'+SITE_URL+'">На сайт</a>'));
     }catch{return out(res,503,unavailable())}
   }
 }

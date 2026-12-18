@@ -42,9 +42,11 @@ async function request(handler,path,{method='GET',body='',session='',requestOrig
 }
 const post=(h,p,body,session='',requestOrigin=origin)=>request(h,p,{method:'POST',body,session,requestOrigin});
 const logIn=(h)=>post(h,'/login','email=owner%40example.test&password=fake-password');
-test('default disabled: no real login or protected files; public site works',async()=>{
+test('default disabled: no real login or protected files; public site remains on GitHub',async()=>{
   const h=createHandler({env:{}});
-  assert.equal((await request(h,'/')).status,200);
+  assert.equal((await request(h,'/')).headers.Location,'/dashboard.html');
+  assert.equal((await request(h,'/index.html')).headers.Location,'https://ainurhadeev-ops.github.io/russian-language/');
+  assert.equal((await request(h,'/app.js')).status,404);
   assert.equal((await request(h,'/login')).status,503);
   assert.equal((await request(h,'/dashboard.html')).status,503);
   assert.equal((await request(h,'/owner-auth/server.mjs')).status,404);
@@ -55,7 +57,7 @@ test('refuses GitHub Pages as protected deployment and secret keys',()=>{
 });
 test('guests cannot open protected pages or scripts; cross-origin posts rejected',async()=>{
   const m=mock(),h=createHandler({env,fetcher:m.fetcher});
-  for(const path of ['/dashboard.html','/editor.html','/editor.js','/dashboard.js']){
+  for(const path of ['/dashboard.html','/editor.html','/editor.js','/dashboard.js','/content.js']){
     const r=await request(h,path);assert.equal(r.status,303);assert.equal(r.headers.Location,'/login');
   }
   assert.equal((await post(h,'/login','email=x&password=x','','https://evil.example')).status,403);
@@ -84,6 +86,7 @@ test('new MFA enrollment; role check each request; wrong code; rotation; logout'
   assert.equal((await request(h,'/dashboard.html',{session:s})).headers.Location,'/login');
   const dash=await request(h,'/dashboard.html',{session:ok.cookie});
   assert.equal(dash.status,200);assert.match(dash.body,/Вход владельца подтверждён сервером/);
+  assert.match(dash.body,/https:\/\/ainurhadeev-ops.github.io\/russian-language\//);
   assert.equal((await request(h,'/editor.html?tab=tasks',{session:ok.cookie})).status,200);
   assert.doesNotMatch(dash.body,/token-aal2|FAKE-TOTP-SECRET|never-in-browser/);
   const signout=await post(h,'/logout','',ok.cookie);assert.equal(signout.status,303);assert.match(signout.headers['Set-Cookie'],/Max-Age=0/);

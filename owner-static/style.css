@@ -3,3 +3,7 @@
 @media(min-width:560px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.exam-card{min-height:145px;padding:20px}.exam-card small{font-size:14px}.shell{padding-inline:26px}.card,.panel{padding:22px}.number-grid{grid-template-columns:repeat(6,1fr)}}
 @media(min-width:900px){.header nav{display:flex;width:auto}.menu-button{display:none}.main{padding-top:45px}.grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}.split{grid-template-columns:1fr 1fr}.exam-card{min-height:155px}.section{margin-top:42px}}
 @media(max-width:350px){.shell{padding-inline:12px}.brand-mark{min-width:34px;height:36px}.brand small{font-size:10px}.brand strong{font-size:14px}.menu-button{font-size:13px;padding:7px}.exam-card{padding:9px 6px}.exam-card small{font-size:11px}}
+.remember-choice{display:flex;align-items:flex-start;gap:10px;padding:8px 0 16px;cursor:pointer;line-height:1.45}
+.remember-choice input{flex-shrink:0;margin:3px 0 0}
+.remember-choice strong{display:block;font-size:15px;font-weight:650}
+.remember-choice small{display:block;color:var(--muted);font-size:13px;margin-top:3px}

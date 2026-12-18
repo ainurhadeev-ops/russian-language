@@ -2,7 +2,7 @@
 const D=window.SITE_DATA, main=document.querySelector("#main"), navigation=document.querySelector("#navigation");
 const E=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const enc=encodeURIComponent, href=(...a)=>"#/"+a.map(enc).join("/"), link=(label,...a)=>'<a href="'+href(...a)+'">'+E(label)+'</a>';
-const nav=[["ОГЭ","exam","oge"],["ЕГЭ","exam","ege"],["ВПР","exam","vpr"],["Школьный курс","school"],["Справочник","library"],["Учителям","teachers"],["Мои продукты","products"],["Об авторе","about"],["Войти","account"]];
+const nav=[["ОГЭ","exam","oge"],["ЕГЭ","exam","ege"],["ВПР","exam","vpr"],["Школьный курс","school"],["Справочник","library"],["Игры","games"],["Учителям","teachers"],["Мои продукты","products"],["Об авторе","about"],["Войти","account"]];
 let quiz=null;
 const brand=D.site.author||D.site.title; document.querySelector("#brand-name").textContent=brand; document.querySelector("#footer-name").textContent=brand+" · авторский ресурс";document.title=brand+" — русский язык";
 function title(t,desc=""){return '<h1>'+E(t)+'</h1>'+(desc?'<p class="lead">'+E(desc)+'</p>':"")}
@@ -24,11 +24,12 @@ function render(){
   if(page!=="practice")quiz=null;
   if(!page){main.innerHTML=title(brand===D.site.title?D.site.title:brand,D.site.subtitle)+
     '<section class="section" style="margin-top:22px"><h2>Подготовка к экзаменам и ВПР</h2><div class="exam-grid">'+Object.entries(D.exams).map(([k,x])=>'<a class="exam-card" href="'+href("exam",k)+'"><small>'+E(x.caption)+'</small><strong>'+E(x.title)+'</strong><span class="arrow" aria-hidden="true">→</span></a>').join("")+'</div></section>'+
-    section("Учебные материалы",grid([card("Школьный курс","Материалы по классам",href("school")),card("Тренажёры","Практика с объяснением каждого ответа",href("trainers")),card("Справочник","Правила, алгоритмы и примеры",href("library"))],"three"))+
+    section("Учебные материалы",grid([card("Школьный курс","Материалы по классам",href("school")),card("Тренажёры","Практика с объяснением каждого ответа",href("trainers")),card("Справочник","Правила, алгоритмы и примеры",href("library")),card("Игры","Учебные игры по русскому языку",href("games"))],"four"))+
     section("Авторские разработки",grid([card("Мои продукты","Курсы, пособия и интерактивные продукты",href("products")),card("Учителям","Методические материалы и разработки",href("teachers")),card("Об авторе","Информация о преподавателе",href("about"))],"three"))+
     section("Личный кабинет",'<div class="panel"><h3>Учитесь без регистрации</h3><p class="muted">В дальнейшем личный кабинет позволит сохранять результаты. Сейчас задания доступны всем без сохранения истории.</p>'+btn("Подробнее",href("account"),true)+'</div>');
   }else if(page==="exam"&&D.exams[a]){renderExam(a,b,c,d,e)}
   else if(page==="library"||page==="trainers"){renderLibrary(page)}
+  else if(page==="games"){main.innerHTML=crumbs([["Игры",null]])+title("Игры","Учебные игры по русскому языку.")+empty("Игры пока не добавлены.")}
   else if(page==="school"){const grades=[5,6,7,8,9,10,11];main.innerHTML=crumbs([["Школьный курс",a?href("school"):null],...(a?[[a+" класс",null]]:[])])+title(a?a+" класс":"Школьный курс",a?"Выберите учебную тему.":"Выберите класс.")+(a?listTopics(D.topics.filter(t=>t.grades.includes(Number(a)))):grid(grades.map(g=>card(g+" класс","Теория и практика",href("school",g))),"three"))}
   else if(page==="topic"&&topic(a)){renderTopic(topic(a),b)}
   else if(page==="practice"){renderPractice(a,b,c)}

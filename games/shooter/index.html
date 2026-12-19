@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шутер: Спряжения</title>
+<style>
+  html, body {
+    margin: 0;
+    background: #111;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: Arial, sans-serif;
+    color: #fff;
+    overflow: auto;
+  }
+  #wrap { position: relative; width: min(96vw, 170.667vh, 1920px); aspect-ratio: 16 / 9; }
+  canvas {
+    background: #1a1a2e;
+    border: 2px solid #444;
+    border-radius: 8px;
+    cursor: crosshair;
+    display: block;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: rgba(10, 10, 25, 0.96);
+    border-radius: 8px;
+    gap: 14px;
+    padding: 24px;
+    box-sizing: border-box;
+    overflow: auto;
+  }
+  .overlay h1 { margin: 0 0 10px; font-size: 40px; }
+  .overlay h2 { margin: 0 0 6px; font-size: 26px; color: #ffd369; }
+  button {
+    background: #232845;
+    color: #fff;
+    border: 2px solid #4ecca3;
+    border-radius: 8px;
+    padding: 12px 28px;
+    font-size: 18px;
+    cursor: pointer;
+    transition: 0.15s;
+    min-width: 240px;
+  }
+  button:hover { background: #2f365c; transform: scale(1.03); }
+  button:disabled { opacity: 0.4; cursor: default; transform: none; }
+  .diff-row { display: flex; gap: 10px; align-items: center; margin: 6px 0; flex-wrap: wrap; justify-content: center; }
+  .diff-btn {
+    min-width: 130px;
+    padding: 10px 8px;
+    font-size: 15px;
+    border: 2px solid #444;
+    background: #1c2038;
+    border-radius: 8px;
+    cursor: pointer;
+    color: #fff;
+    transition: 0.15s;
+  }
+  .diff-btn:hover { border-color: #4ecca3; }
+  .diff-btn.selected { border-color: #ffd369; background: #2a2f52; }
+  .hidden { display: none !important; }
+
+  /* Банк слов */
+  .bank-wrap { width: 100%; max-width: 1400px; display: flex; flex-direction: column; gap: 16px; }
+  .bank-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .bank-list { display: flex; flex-direction: column; gap: 10px; }
+  .bank-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #1c2038;
+    border: 2px solid #444;
+    border-radius: 10px;
+    padding: 12px 18px;
+    gap: 12px;
+  }
+  .bank-item .name { font-size: 18px; font-weight: bold; }
+  .bank-item .counts { color: #aaa; font-size: 14px; }
+  .bank-item .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .small-btn {
+    min-width: auto;
+    padding: 8px 14px;
+    font-size: 14px;
+    border-width: 1px;
+  }
+  .editor-wrap { width: 100%; max-width: 1500px; display: flex; flex-direction: column; gap: 12px; }
+  .editor-top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .editor-top input[type=text] {
+    background: #1c2038;
+    border: 2px solid #444;
+    border-radius: 8px;
+    color: #fff;
+    padding: 10px 12px;
+    font-size: 16px;
+    min-width: 260px;
+  }
+  .columns { display: flex; gap: 20px; width: 100%; }
+  .column { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .column h3 { margin: 0; text-align: center; font-size: 20px; color: #ffd369; }
+  .column textarea {
+    width: 100%;
+    height: 420px;
+    background: #14182e;
+    border: 2px solid #444;
+    border-radius: 10px;
+    color: #fff;
+    font-family: Consolas, monospace;
+    font-size: 15px;
+    padding: 12px;
+    box-sizing: border-box;
+    resize: vertical;
+  }
+  .hint { color: #aaa; font-size: 14px; line-height: 1.4; }
+  .menu-hint { max-width: 520px; text-align: center; margin: 0; }
+  .site-back { color: #b7c3df; font-size: 14px; text-decoration: none; }
+  .site-back:hover { color: #fff; text-decoration: underline; }
+  @media (max-width: 700px) {
+    #wrap:has(.overlay:not(.hidden)) { width: 96vw; min-height: 90dvh; }
+    .overlay { padding: 18px 12px; justify-content: flex-start; }
+    #menu { justify-content: center; }
+    .overlay h1 { font-size: 27px; text-align: center; }
+    .overlay h2 { font-size: 21px; text-align: center; }
+    .bank-item { align-items: flex-start; flex-direction: column; }
+    .columns { flex-direction: column; }
+    .column textarea { height: 220px; }
+    .editor-top input[type=text] { min-width: 0; width: 100%; box-sizing: border-box; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1920" height="1080"></canvas>
+
+  <!-- Главное меню -->
+  <div id="menu" class="overlay">
+    <h1>Шутер: Спряжения</h1>
+    <button id="btnSingle">Одиночная игра</button>
+    <button id="btnMulti" disabled title="Режим пока не реализован">Мультиплеер — скоро</button>
+    <button id="btnSettings">Настройки</button>
+    <p class="hint menu-hint">Управление: WASD или стрелки, мышь — прицел, ЛКМ или пробел — выстрел. Стреляй по словам другого спряжения, собирай слова своего.</p>
+    <a class="site-back" href="../../#/games">← Все игры</a>
+  </div>
+
+  <!-- Выбор сложности и списка -->
+  <div id="charSelect" class="overlay hidden">
+    <h2>Выбери сложность и банк слов</h2>
+    <div class="diff-row">
+      <button class="diff-btn" data-diff="1">1 · Лёгкая</button>
+      <button class="diff-btn" data-diff="2">2 · Нормальная</button>
+      <button class="diff-btn" data-diff="3">3 · Средняя</button>
+      <button class="diff-btn" data-diff="4">4 · Тяжёлая</button>
+      <button class="diff-btn selected" data-diff="5">5 · Кошмар</button>
+    </div>
+    <div class="diff-row" id="bankSelectRow"></div>
+
+    <button id="btnStart">Начать игру</button>
+    <button id="btnBack">Вернуться в меню</button>
+  </div>
+
+  <!-- Настройки / Банк слов -->
+  <div id="settings" class="overlay hidden">
+    <div class="bank-wrap">
+      <div class="bank-header">
+        <h2>Банк слов</h2>
+        <button id="btnBankBack" class="small-btn">Назад в меню</button>
+      </div>
+      <div class="hint">Каждый список — два столбца: 1 и 2 спряжение. Слова вводятся по одному в строке. Импорт/экспорт — JSON. Изменения сохраняются только в этом браузере.</div>
+      <div id="bankListView" class="bank-list"></div>
+      <button id="btnAddList" class="small-btn">＋ Новый список</button>
+    </div>
+  </div>
+
+  <!-- Редактор списка -->
+  <div id="listEditor" class="overlay hidden">
+    <div class="editor-wrap">
+      <div class="editor-top">
+        <input type="text" id="listNameInput" placeholder="Название списка">
+        <button id="btnEditorSave" class="small-btn">Сохранить</button>
+        <button id="btnEditorImport" class="small-btn">Импорт JSON</button>
+        <button id="btnEditorExport" class="small-btn">Экспорт JSON</button>
+        <button id="btnEditorBack" class="small-btn">Назад</button>
+        <input type="file" id="fileInput" accept=".json,application/json" style="display:none">
+      </div>
+      <div class="columns">
+        <div class="column">
+          <h3>1 спряжение</h3>
+          <textarea id="col1" placeholder="читать&#10;писать&#10;делать"></textarea>
+        </div>
+        <div class="column">
+          <h3>2 спряжение</h3>
+          <textarea id="col2" placeholder="любить&#10;говорить&#10;видеть"></textarea>
+        </div>
+      </div>
+      <div class="hint">Каждое слово — с новой строки. Пустые строки игнорируются. Экспорт сохраняет JSON с названием и двумя массивами.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+
+// ---------- Экраны ----------
+const menuEl = document.getElementById('menu');
+const charEl = document.getElementById('charSelect');
+const settingsEl = document.getElementById('settings');
+const listEditorEl = document.getElementById('listEditor');
+
+let selectedDiff = 5;
+let selectedBankId = null;
+let gameMode = null;
+let editingListId = null;
+
+function show(el) {
+  [menuEl, charEl, settingsEl, listEditorEl].forEach(e => e.classList.add('hidden'));
+  if (el) el.classList.remove('hidden');
+}
+
+// ---------- Банк слов ----------
+const DEFAULT_BANKS = [
+  {
+    id: 'verbs',
+    name: 'Глаголы',
+    conj1: ['читать','писать','делать','рисовать','гулять','играть','петь','танцевать','бегать','прыгать','думать','знать','работать','слушать','плавать','летать','колоть','бороться','сеять','веять','лаять','таять','надеяться','брить','стелить'],
+    conj2: ['любить','говорить','учить','строить','варить','клеить','видеть','слышать','держать','гнать','дышать','смотреть','ненавидеть','обидеть','терпеть','зависеть','вертеть','стоять','спать','звонить','курить','ловить','носить','водить','пилить','точить','молчать','кричать','стучать','лежать']
+  },
+  {
+    id: 'participles',
+    name: 'Причастия',
+    conj1: ['читающий','писавший','делающий','рисовавший','играющий','поющий','танцующий','бегавший','думающий','знающий','работающий','слушавший','плавающий','летающий'],
+    conj2: ['любящий','говорящий','строящий','варящий','видящий','слышавший','держащий','дышащий','смотрящий','стоящий','спящий','звонящий','курящий','ловящий','носящий','водящий','пилящий','точащий','молчащий','кричащий','стучащий','лежащий']
+  }
+];
+
+function loadBanks() {
+  try {
+    const raw = localStorage.getItem('shooter_banks_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length && parsed.every(b =>
+        b && typeof b.id === 'string' && typeof b.name === 'string' &&
+        Array.isArray(b.conj1) && Array.isArray(b.conj2) &&
+        [...b.conj1, ...b.conj2].every(w => typeof w === 'string'))) return parsed;
+    }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_BANKS));
+}
+function saveBanks() {
+  try { localStorage.setItem('shooter_banks_v1', JSON.stringify(banks)); } catch (e) {}
+}
+let banks = loadBanks();
+if (!banks.length) banks = JSON.parse(JSON.stringify(DEFAULT_BANKS));
+
+function getBank(id) {
+  return banks.find(b => b.id === id) || banks[0];
+}
+
+// ---------- Меню ----------
+document.getElementById('btnSingle').onclick = () => { gameMode = 'single'; renderBankSelect(); show(charEl); };
+document.getElementById('btnMulti').onclick = () => { gameMode = 'multi'; renderBankSelect(); show(charEl); };
+document.getElementById('btnSettings').onclick = () => { renderBankList(); show(settingsEl); };
+document.getElementById('btnBankBack').onclick = () => show(menuEl);
+document.getElementById('btnBack').onclick = () => show(menuEl);
+
+document.querySelectorAll('.diff-btn').forEach(el => {
+  el.onclick = () => {
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedDiff = parseInt(el.dataset.diff, 10);
+  };
+});
+
+function renderBankSelect() {
+  const row = document.getElementById('bankSelectRow');
+  row.innerHTML = '';
+  if (!selectedBankId || !banks.find(b => b.id === selectedBankId)) {
+    selectedBankId = banks[0] ? banks[0].id : null;
+  }
+  if (!getBank(selectedBankId)?.conj1.length && !getBank(selectedBankId)?.conj2.length) {
+    selectedBankId = banks.find(b => b.conj1.length + b.conj2.length)?.id || null;
+  }
+  document.getElementById('btnStart').disabled = !selectedBankId;
+  banks.forEach(b => {
+    const btn = document.createElement('button');
+    btn.className = 'diff-btn' + (b.id === selectedBankId ? ' selected' : '');
+    btn.textContent = b.name + ' (' + (b.conj1.length + b.conj2.length) + ')';
+    btn.disabled = !(b.conj1.length + b.conj2.length);
+    btn.onclick = () => {
+      selectedBankId = b.id;
+      renderBankSelect();
+    };
+    row.appendChild(btn);
+  });
+}
+
+document.getElementById('btnStart').onclick = () => {
+  const b = getBank(selectedBankId);
+  if (!b || !(b.conj1.length + b.conj2.length)) return;
+  show(null);
+  initAudio();
+  resetGame();
+  running = true;
+};
+
+// ---------- Редактор списков ----------
+const bankListView = document.getElementById('bankListView');
+
+function renderBankList() {
+  bankListView.innerHTML = '';
+  banks.forEach(b => {
+    const item = document.createElement('div');
+    item.className = 'bank-item';
+    item.innerHTML = `
+      <div>
+        <div class="name">${escapeHtml(b.name)}</div>
+        <div class="counts">1 спр.: ${b.conj1.length} · 2 спр.: ${b.conj2.length}</div>
+      </div>
+      <div class="actions">
+        <button class="small-btn" data-action="edit">Открыть</button>
+        <button class="small-btn" data-action="export">Экспорт</button>
+        <button class="small-btn" data-action="import">Импорт</button>
+        <button class="small-btn" data-action="delete">Удалить</button>
+      </div>
+    `;
+    item.querySelector('[data-action=edit]').onclick = () => openEditor(b.id);
+    item.querySelector('[data-action=export]').onclick = () => exportBank(b);
+    item.querySelector('[data-action=import]').onclick = () => importBankInto(b.id);
+    item.querySelector('[data-action=delete]').onclick = () => {
+      if (banks.length <= 1) { alert('Нельзя удалить последний список'); return; }
+      if (!confirm('Удалить список «' + b.name + '»?')) return;
+      banks = banks.filter(x => x.id !== b.id);
+      saveBanks();
+      renderBankList();
+    };
+    bankListView.appendChild(item);
+  });
+}
+
+document.getElementById('btnAddList').onclick = () => {
+  const name = prompt('Название нового списка:', 'Новый список');
+  if (name === null) return;
+  const id = 'list_' + Date.now();
+  banks.push({ id, name: name.trim() || 'Без названия', conj1: [], conj2: [] });
+  saveBanks();
+  renderBankList();
+};
+
+function openEditor(id) {
+  const b = getBank(id);
+  editingListId = id;
+  document.getElementById('listNameInput').value = b.name;
+  document.getElementById('col1').value = b.conj1.join('\n');
+  document.getElementById('col2').value = b.conj2.join('\n');
+  show(listEditorEl);
+}
+
+document.getElementById('btnEditorBack').onclick = () => {
+  editingListId = null;
+  renderBankList();
+  show(settingsEl);
+};
+
+document.getElementById('btnEditorSave').onclick = () => {
+  const b = getBank(editingListId);
+  b.name = document.getElementById('listNameInput').value.trim() || 'Без названия';
+  b.conj1 = parseLines(document.getElementById('col1').value);
+  b.conj2 = parseLines(document.getElementById('col2').value);
+  saveBanks();
+  renderBankList();
+  show(settingsEl);
+  editingListId = null;
+};
+
+function parseLines(text) {
+  return text.split(/\r?\n/).map(s => s.trim()).filter(s => s.length > 0);
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ---------- Экспорт/импорт ----------
+function exportBank(b) {
+  const data = { name: b.name, conj1: b.conj1, conj2: b.conj2 };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = (b.name || 'bank').replace(/[^\wа-яё\- ]/gi, '_') + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const fileInput = document.getElementById('fileInput');
+let importTargetId = null;
+
+function importBankInto(id) {
+  importTargetId = id;
+  fileInput.value = '';
+  fileInput.click();
+}
+
+document.getElementById('btnEditorImport').onclick = () => {
+  importTargetId = editingListId;
+  fileInput.value = '';
+  fileInput.click();
+};
+
+fileInput.onchange = () => {
+  const file = fileInput.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!data || !Array.isArray(data.conj1) || !Array.isArray(data.conj2)) {
+        alert('Некорректный JSON: нужны массивы conj1 и conj2');
+        return;
+      }
+      if (importTargetId) {
+        const b = getBank(importTargetId);
+        b.name = typeof data.name === 'string' && data.name.trim() ? data.name.trim() : b.name;
+        b.conj1 = data.conj1.map(String).map(s => s.trim()).filter(Boolean);
+        b.conj2 = data.conj2.map(String).map(s => s.trim()).filter(Boolean);
+        saveBanks();
+        if (editingListId === importTargetId) {
+          document.getElementById('listNameInput').value = b.name;
+          document.getElementById('col1').value = b.conj1.join('\n');
+          document.getElementById('col2').value = b.conj2.join('\n');
+        } else {
+          renderBankList();
+        }
+      }
+    } catch (e) {
+      alert('Не удалось прочитать JSON: ' + e.message);
+    }
+  };
+  reader.readAsText(file);
+};
+
+// ---------- Звук ----------
+let audioCtx = null;
+function initAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch (e) { audioCtx = null; }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function beep(freq, duration, type = 'square', volume = 0.12, slideTo = null) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(now); osc.stop(now + duration);
+}
+function noise(duration, volume = 0.1, filterFreq = 1000) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+  const src = audioCtx.createBufferSource();
+  src.buffer = buffer;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass'; filter.frequency.value = filterFreq;
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  src.start(now);
+}
+function sfxShoot() { beep(700, 0.07, 'square', 0.10, 200); noise(0.05, 0.06, 1800); }
+function sfxHitGood() { beep(880, 0.12, 'triangle', 0.14, 1320); setTimeout(() => beep(1320, 0.10, 'triangle', 0.10), 60); }
+function sfxHitBad() { beep(220, 0.18, 'sawtooth', 0.14, 110); }
+function sfxOwnReach() { beep(520, 0.12, 'sine', 0.10, 780); }
+function sfxEnemyReach() { beep(160, 0.22, 'sawtooth', 0.16, 70); noise(0.15, 0.08, 500); }
+function sfxGameOver() {
+  beep(300, 0.25, 'sawtooth', 0.16, 150);
+  setTimeout(() => beep(200, 0.3, 'sawtooth', 0.16, 80), 220);
+  setTimeout(() => beep(120, 0.5, 'sawtooth', 0.16, 40), 480);
+}
+
+// ---------- Игровые данные ----------
+const DIFF_NAMES = {1:'Лёгкая',2:'Нормальная',3:'Средняя',4:'Тяжёлая',5:'Кошмар'};
+
+const player = { x: 960, y: 900, r: 30, speed: 7, conjugation: 1, hp: 5, maxHp: 5, angle: 0 };
+const keys = {};
+let bullets = [];
+let enemies = [];
+let walls = [];
+let score = 0;
+let gameOver = false;
+let running = false;
+let spawnTimer = 0;
+let shootTimer = 0;
+let popups = [];
+let banner = { text: '', t: 0, duration: 300 };
+let activeBank = null;
+
+const mouse = { x: 960, y: 500, down: false };
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = (e.clientX - rect.left) * (W / rect.width);
+  mouse.y = (e.clientY - rect.top) * (H / rect.height);
+});
+canvas.addEventListener('mousedown', () => mouse.down = true);
+addEventListener('mouseup', () => mouse.down = false);
+addEventListener('blur', () => { mouse.down = false; Object.keys(keys).forEach(k => keys[k] = false); });
+
+function exitToMenu() { running = false; gameOver = false; mouse.down = false; Object.keys(keys).forEach(k => keys[k] = false); show(menuEl); }
+
+addEventListener('keydown', e => {
+  if (!running || e.target?.matches?.('input, textarea, select')) return;
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault();
+  if (running && (k === 'r' || k === 'к')) resetGame();
+  if (e.key === 'Escape' && running) exitToMenu();
+});
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+function circleRectCollide(cx, cy, r, rect) {
+  const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+  const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+  const dx = cx - closestX, dy = cy - closestY;
+  return dx * dx + dy * dy < r * r;
+}
+
+function makeWalls() {
+  walls = [
+    { x: 420, y: 300, w: 320, h: 44 },
+    { x: 1180, y: 300, w: 320, h: 44 },
+    { x: 800, y: 620, w: 320, h: 44 },
+  ];
+}
+
+function resetGame() {
+  gameOver = false;
+  score = 0;
+  enemies = [];
+  bullets = [];
+  popups = [];
+  spawnTimer = 0;
+  shootTimer = 0;
+  mouse.down = false;
+  player.x = W / 2; player.y = H - 120;
+  player.conjugation = Math.random() < 0.5 ? 1 : 2;
+  player.hp = 5;
+  player.maxHp = 5;
+  makeWalls();
+  running = true;
+  activeBank = getBank(selectedBankId);
+  banner = { text: 'Ты — ' + player.conjugation + ' спряжение!', t: 300, duration: 300 };
+}
+
+function addPopup(x, y, text, color) { popups.push({ x, y, text, color, life: 50 }); }
+function difficultySpeedFactor() { return 0.35 + (selectedDiff - 1) * (1.0 - 0.35) / 4; }
+
+function spawnEnemy() {
+  const side = Math.floor(Math.random() * 4);
+  let x, y;
+  const margin = 90;
+  if (side === 0) { x = Math.random() * W; y = -margin; }
+  else if (side === 1) { x = W + margin; y = Math.random() * H; }
+  else if (side === 2) { x = Math.random() * W; y = H + margin; }
+  else { x = -margin; y = Math.random() * H; }
+
+  const bank = activeBank || banks[0];
+  // выбор спряжения с учётом пустых списков
+  let conj;
+  if (bank.conj1.length === 0 && bank.conj2.length === 0) return;
+  else if (bank.conj1.length === 0) conj = 2;
+  else if (bank.conj2.length === 0) conj = 1;
+  else conj = Math.random() < 0.5 ? 1 : 2;
+
+  const pool = conj === 1 ? bank.conj1 : bank.conj2;
+  const verb = pool[Math.floor(Math.random() * pool.length)];
+
+  const base = 1.0 + Math.random() * 0.7 + score * 0.004;
+  const speed = base * difficultySpeedFactor();
+  enemies.push({ x, y, speed, conj, verb });
+}
+
+function update() {
+  if (!running || gameOver) return;
+
+  let dx = 0, dy = 0;
+  if (keys['a'] || keys['arrowleft'] || keys['ф']) dx -= 1;
+  if (keys['d'] || keys['arrowright'] || keys['в']) dx += 1;
+  if (keys['w'] || keys['arrowup'] || keys['ц']) dy -= 1;
+  if (keys['s'] || keys['arrowdown'] || keys['ы']) dy += 1;
+  const len = Math.hypot(dx, dy);
+  if (len > 0) {
+    dx /= len; dy /= len;
+    const nx = player.x + dx * player.speed;
+    const ny = player.y + dy * player.speed;
+    let canX = true, canY = true;
+    for (const w of walls) {
+      if (circleRectCollide(nx, player.y, player.r, w)) canX = false;
+      if (circleRectCollide(player.x, ny, player.r, w)) canY = false;
+    }
+    if (canX) player.x = nx;
+    if (canY) player.y = ny;
+  }
+  player.x = Math.max(player.r, Math.min(W - player.r, player.x));
+  player.y = Math.max(player.r, Math.min(H - player.r, player.y));
+  player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+  shootTimer--;
+  if ((mouse.down || keys[' ']) && shootTimer <= 0) {
+    const a = player.angle;
+    bullets.push({
+      x: player.x + Math.cos(a) * 40,
+      y: player.y + Math.sin(a) * 40,
+      vx: Math.cos(a) * 14,
+      vy: Math.sin(a) * 14,
+      r: 6
+    });
+    shootTimer = 8;
+    sfxShoot();
+  }
+
+  bullets.forEach(b => { b.x += b.vx; b.y += b.vy; });
+  bullets = bullets.filter(b => {
+    if (b.x < -10 || b.x > W + 10 || b.y < -10 || b.y > H + 10) return false;
+    for (const w of walls) {
+      if (b.x > w.x && b.x < w.x + w.w && b.y > w.y && b.y < w.y + w.h) return false;
+    }
+    return true;
+  });
+
+  spawnTimer--;
+  if (spawnTimer <= 0) {
+    spawnEnemy();
+    const baseSpawn = Math.max(20, 70 - score * 0.2);
+    const factor = 0.6 + (selectedDiff - 1) * 0.1;
+    spawnTimer = Math.max(20, Math.floor(baseSpawn / factor));
+  }
+
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    const edx = player.x - e.x;
+    const edy = player.y - e.y;
+    const d = Math.hypot(edx, edy) || 1;
+    const nx = e.x + edx / d * e.speed;
+    const ny = e.y + edy / d * e.speed;
+
+    let canX = true, canY = true;
+    for (const w of walls) {
+      if (circleRectCollide(nx, e.y, 40, w)) canX = false;
+      if (circleRectCollide(e.x, ny, 40, w)) canY = false;
+    }
+    if (canX) e.x = nx;
+    if (canY) e.y = ny;
+
+    if (Math.hypot(player.x - e.x, player.y - e.y) < 50 + player.r) {
+      if (e.conj === player.conjugation) {
+        if (player.hp < player.maxHp) {
+          player.hp += 1;
+          addPopup(player.x, player.y - 50, '+1 HP', '#4ecca3');
+          sfxOwnReach();
+        } else {
+          addPopup(player.x, player.y - 50, 'HP макс', '#aaa');
+        }
+        enemies.splice(i, 1);
+      } else {
+        player.hp -= 1;
+        addPopup(player.x, player.y - 50, '-1 HP', '#e94560');
+        sfxEnemyReach();
+        enemies.splice(i, 1);
+        if (player.hp <= 0) { gameOver = true; sfxGameOver(); return; }
+      }
+    }
+  }
+
+  ctx.font = 'bold 26px Arial';
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    const w = ctx.measureText(e.verb).width;
+    const h = 30;
+    const left = e.x - w / 2, right = e.x + w / 2;
+    const top = e.y - h / 2, bottom = e.y + h / 2;
+
+    for (let j = bullets.length - 1; j >= 0; j--) {
+      const b = bullets[j];
+      if (b.x > left && b.x < right && b.y > top && b.y < bottom) {
+        if (e.conj !== player.conjugation) {
+          score += 1;
+          addPopup(e.x, e.y - 20, '+1', '#4ecca3');
+          sfxHitGood();
+        } else {
+          score -= 1;
+          addPopup(e.x, e.y - 20, '-1', '#e94560');
+          sfxHitBad();
+          if (score < 0) { gameOver = true; sfxGameOver(); return; }
+        }
+        enemies.splice(i, 1);
+        bullets.splice(j, 1);
+        break;
+      }
+    }
+  }
+
+  popups.forEach(p => { p.y -= 1.2; p.life--; });
+  popups = popups.filter(p => p.life > 0);
+  if (banner.t > 0) banner.t--;
+}
+
+function drawPlayer() {
+  const bodyColor = '#4ecca3', legColor = '#2a6f5a', hairColor = '#5a3a1a';
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  ctx.rotate(player.angle);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(0, 8, 34, 14, 0, 0, Math.PI * 2); ctx.fill();
+
+  ctx.strokeStyle = legColor; ctx.lineWidth = 9; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-12, 6); ctx.lineTo(-20, 26);
+  ctx.moveTo(-12, -6); ctx.lineTo(-20, -26);
+  ctx.stroke();
+
+  ctx.fillStyle = bodyColor; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(-16, -16, 34, 32, 10); ctx.fill(); ctx.stroke();
+
+  ctx.strokeStyle = '#f2c9a0'; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.moveTo(10, -12); ctx.lineTo(30, -18); ctx.stroke();
+
+  ctx.fillStyle = '#555'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(28, -22, 18, 9, 3); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#f2c9a0'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(4, 0, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = hairColor;
+  ctx.beginPath(); ctx.arc(4, 0, 15, Math.PI * 0.9, Math.PI * 1.9); ctx.fill();
+
+  ctx.fillStyle = '#222';
+  ctx.beginPath();
+  ctx.arc(11, -5, 2.2, 0, Math.PI * 2);
+  ctx.arc(11, 5, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawBanner() {
+  if (banner.t <= 0) return;
+  const elapsed = banner.duration - banner.t;
+  const bigPhase = 150;
+  if (elapsed < bigPhase) {
+    const alpha = Math.min(1, (bigPhase - elapsed) / 30);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(0, H / 2 - 90, W, 180);
+    ctx.fillStyle = player.conjugation === 1 ? '#ffd369' : '#7fb8ff';
+    ctx.font = 'bold 80px Arial';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(banner.text, W / 2, H / 2);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.restore();
+  } else {
+    const p = Math.min(1, (elapsed - bigPhase) / 40);
+    const fontSize = 80 + (28 - 80) * p;
+    const y = H / 2 + (44 - H / 2) * p;
+    ctx.fillStyle = player.conjugation === 1 ? '#ffd369' : '#7fb8ff';
+    ctx.font = 'bold ' + fontSize + 'px Arial';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(banner.text, W / 2, y);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  ctx.strokeStyle = '#22263a'; ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+  walls.forEach(w => {
+    ctx.fillStyle = '#3a4066'; ctx.fillRect(w.x, w.y, w.w, w.h);
+    ctx.strokeStyle = '#6a72a8'; ctx.lineWidth = 3; ctx.strokeRect(w.x, w.y, w.w, w.h);
+  });
+
+  ctx.font = 'bold 26px Arial';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f0f0f0';
+  enemies.forEach(e => ctx.fillText(e.verb, e.x, e.y));
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+
+  ctx.fillStyle = '#ffd369';
+  bullets.forEach(b => { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); });
+
+  drawPlayer();
+
+  ctx.strokeStyle = '#ffd369'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(mouse.x, mouse.y, 12, 0, Math.PI * 2);
+  ctx.moveTo(mouse.x - 18, mouse.y); ctx.lineTo(mouse.x + 18, mouse.y);
+  ctx.moveTo(mouse.x, mouse.y - 18); ctx.lineTo(mouse.x, mouse.y + 18);
+  ctx.stroke();
+
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 32px Arial';
+  ctx.fillText('Счёт: ' + score, 30, 50);
+
+  ctx.fillStyle = '#aaa'; ctx.font = '20px Arial';
+  ctx.fillText('HP:', 30, 130);
+  for (let i = 0; i < player.maxHp; i++) {
+    ctx.fillStyle = i < player.hp ? '#4ecca3' : '#444';
+    ctx.beginPath(); ctx.arc(85 + i * 34, 122, 12, 0, Math.PI * 2); ctx.fill();
+  }
+
+  ctx.fillStyle = '#aaa'; ctx.font = '18px Arial';
+  ctx.fillText('Сложность: ' + selectedDiff + ' · ' + DIFF_NAMES[selectedDiff], 30, 170);
+  if (activeBank) ctx.fillText('Список: ' + activeBank.name, 30, 198);
+
+  if (banner.t <= 0) {
+    ctx.fillStyle = player.conjugation === 1 ? '#ffd369' : '#7fb8ff';
+    ctx.font = 'bold 28px Arial';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Ты — ' + player.conjugation + ' спряжение', W / 2, 44);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+
+  drawBanner();
+
+  ctx.font = 'bold 28px Arial'; ctx.textAlign = 'center';
+  popups.forEach(p => {
+    ctx.globalAlpha = Math.min(1, p.life / 25);
+    ctx.fillStyle = p.color;
+    ctx.fillText(p.text, p.x, p.y);
+  });
+  ctx.globalAlpha = 1; ctx.textAlign = 'left';
+
+  ctx.fillStyle = '#aaa'; ctx.font = '18px Arial';
+  ctx.fillText('Свой глагол: +1 HP. Чужой: -1 HP. R — рестарт, Esc — в меню.', 30, H - 25);
+
+  if (gameOver) {
+    ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 72px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('Игра окончена', W / 2, H / 2 - 40);
+    ctx.font = '36px Arial';
+    ctx.fillText('Счёт: ' + score, W / 2, H / 2 + 40);
+    ctx.font = '26px Arial';
+    ctx.fillText('R — рестарт, Esc — в меню', W / 2, H / 2 + 90);
+    ctx.textAlign = 'left';
+  }
+}
+
+function loop() { update(); draw(); requestAnimationFrame(loop); }
+
+makeWalls();
+loop();
+</script>
+</body>
+</html>

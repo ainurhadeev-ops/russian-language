@@ -279,7 +279,7 @@
         const MOVE_SPEED = 4.375; // +25% относительно 3.5
         const TOP_MARGIN = 56;
         const WAREHOUSE_COOLDOWN = 3600;
-        const MAGNET_INTERVAL = 5400; // 1.5 минуты при 60 FPS (90 * 60)
+        const MAGNET_INTERVAL = 5400; // 1.5 минуты при 60 шагах физики в секунду (90 * 60)
 
         // ===== Состояние =====
         let keys = {};
@@ -556,6 +556,7 @@ function bankValidation(list){
         }
 
         function createLevel() {
+            resetGameClock();
             collected = [[], []];
             const gaps=mode==='insert'?chooseGaps():null;
             words=mode==='collect'?chooseWords():[];
@@ -756,6 +757,7 @@ function bankValidation(list){
         });
         document.addEventListener('keyup', (e) => { keys[e.code] = false; });
         window.addEventListener('blur', () => { keys = {}; });
+        document.addEventListener('visibilitychange', () => { keys = {}; });
 
         function movePlayer(p, dx, dy) {
             if(mode==='insert'){
@@ -1047,7 +1049,7 @@ function bankValidation(list){
             document.getElementById('mode-label').textContent='Режим: '+(mode==='collect'?'собрать слово':'вставить букву')+' | Игроков: '+playerCount;
         }
 
-        function update(now) {
+        function update() {
             if (gameWon) return;
 
             for (const p of players) {
@@ -1077,8 +1079,6 @@ function bankValidation(list){
                 if (p.life <= 0) particles.splice(i, 1);
             }
 
-            updateCamera();
-            updateHUD();
         }
 
         function updateCamera() {
@@ -1376,7 +1376,7 @@ function bankValidation(list){
 
         function openSettings() {
             if(screen!=='playing')return;
-            settingsOpen=true;keys={};
+            settingsOpen=true;keys={};resetGameClock();
             document.getElementById('collect-options').hidden=mode!=='collect';
             document.getElementById('insert-options').hidden=mode!=='insert';
             document.getElementById('word2-field').hidden=playerCount!==2;
@@ -1386,7 +1386,7 @@ function bankValidation(list){
             document.getElementById('settings-modal').style.display='flex';
         }
         function closeSettings() {
-            settingsOpen=false;keys={};
+            settingsOpen=false;keys={};resetGameClock();
             document.getElementById('settings-modal').style.display='none';
             document.activeElement?.blur?.();
         }
@@ -1457,9 +1457,35 @@ function bankValidation(list){
             document.activeElement?.blur?.();createLevel();
         }
 
+        // Физика работает одинаково при любой частоте отрисовки: 60 шагов в секунду.
+        const SIM_STEP_MS = 1000 / 60;
+        const MAX_FRAME_MS = 250;
+        let clockLast = null, clockRemainder = 0;
+        function resetGameClock(){
+            clockLast = null;
+            clockRemainder = 0;
+        }
+        function advanceGameClock(now, isActive, tick){
+            if (document.hidden || !isActive()) { resetGameClock(); return 0; }
+            if (clockLast === null) { clockLast = now; return 0; }
+            // Не догоняем время после зависания или возвращения из фоновой вкладки.
+            clockRemainder += Math.min(MAX_FRAME_MS, Math.max(0, now - clockLast));
+            clockLast = now;
+            let steps = 0;
+            while (clockRemainder + 1e-7 >= SIM_STEP_MS && isActive()){
+                clockRemainder = Math.max(0, clockRemainder - SIM_STEP_MS);
+                tick(1 / 60);
+                steps++;
+            }
+            if (!isActive()) resetGameClock();
+            return steps;
+        }
+        document.addEventListener('visibilitychange', resetGameClock);
         function loop(now) {
+            const steps = advanceGameClock(now, () => screen === 'playing' && !settingsOpen && !gameWon, update);
             if (screen === 'playing') {
-                if (!settingsOpen) update(now);
+                updateCamera();
+                if (steps > 0) updateHUD();
                 draw();
             }
             requestAnimationFrame(loop);

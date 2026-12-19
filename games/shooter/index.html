@@ -480,7 +480,11 @@ function noise(duration, volume = 0.1, filterFreq = 1000) {
   const bufferSize = Math.floor(audioCtx.sampleRate * duration);
   const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
   const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+  let noise = 0x6d2b79f5 ^ Math.floor(audioCtx.currentTime * 100000);
+  for (let i = 0; i < bufferSize; i++) {
+    noise = (Math.imul(noise, 1664525) + 1013904223) | 0;
+    data[i] = ((noise >>> 0) / 2147483648 - 1) * (1 - i / bufferSize);
+  }
   const src = audioCtx.createBufferSource();
   src.buffer = buffer;
   const filter = audioCtx.createBiquadFilter();
@@ -528,8 +532,9 @@ canvas.addEventListener('mousemove', e => {
 canvas.addEventListener('mousedown', () => mouse.down = true);
 addEventListener('mouseup', () => mouse.down = false);
 addEventListener('blur', () => { mouse.down = false; Object.keys(keys).forEach(k => keys[k] = false); });
+document.addEventListener('visibilitychange', () => { mouse.down = false; Object.keys(keys).forEach(k => keys[k] = false); });
 
-function exitToMenu() { running = false; gameOver = false; mouse.down = false; Object.keys(keys).forEach(k => keys[k] = false); show(menuEl); }
+function exitToMenu() { resetGameClock(); running = false; gameOver = false; mouse.down = false; Object.keys(keys).forEach(k => keys[k] = false); show(menuEl); }
 
 addEventListener('keydown', e => {
   if (!running || e.target?.matches?.('input, textarea, select')) return;
@@ -557,6 +562,7 @@ function makeWalls() {
 }
 
 function resetGame() {
+  resetGameClock();
   gameOver = false;
   score = 0;
   enemies = [];
@@ -873,10 +879,38 @@ function draw() {
   }
 }
 
-function loop() { update(); draw(); requestAnimationFrame(loop); }
+// Физика работает одинаково при любой частоте отрисовки: 60 шагов в секунду.
+const SIM_STEP_MS = 1000 / 60;
+const MAX_FRAME_MS = 250;
+let clockLast = null, clockRemainder = 0;
+function resetGameClock(){
+    clockLast = null;
+    clockRemainder = 0;
+}
+function advanceGameClock(now, isActive, tick){
+    if (document.hidden || !isActive()) { resetGameClock(); return 0; }
+    if (clockLast === null) { clockLast = now; return 0; }
+    // Не догоняем время после зависания или возвращения из фоновой вкладки.
+    clockRemainder += Math.min(MAX_FRAME_MS, Math.max(0, now - clockLast));
+    clockLast = now;
+    let steps = 0;
+    while (clockRemainder + 1e-7 >= SIM_STEP_MS && isActive()){
+        clockRemainder = Math.max(0, clockRemainder - SIM_STEP_MS);
+        tick(1 / 60);
+        steps++;
+    }
+    if (!isActive()) resetGameClock();
+    return steps;
+}
+document.addEventListener('visibilitychange', resetGameClock);
+function loop(now) {
+  advanceGameClock(now, () => running && !gameOver, update);
+  draw();
+  requestAnimationFrame(loop);
+}
 
 makeWalls();
-loop();
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>

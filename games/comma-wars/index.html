@@ -237,7 +237,12 @@ function playNoise(duration, volume, filterFreq, filterType){
   const bufferSize = Math.floor(audioCtx.sampleRate * duration);
   const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
   const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+  // Independent noise generator: rendering and sound never consume battle randomness.
+  let noise = 0x6d2b79f5 ^ Math.floor(audioCtx.currentTime * 100000);
+  for (let i = 0; i < bufferSize; i++) {
+    noise = (Math.imul(noise, 1664525) + 1013904223) | 0;
+    data[i] = (noise >>> 0) / 2147483648 - 1;
+  }
   const source = audioCtx.createBufferSource();
   source.buffer = buffer;
   const gain = audioCtx.createGain();
@@ -752,16 +757,41 @@ function updateBot(dt){
   botWait=cfg.step*(.8+Math.random()*.4);
 }
 /* ИГРОВОЙ ЦИКЛ */
-let lastTime=performance.now();
+// Физика работает одинаково при любой частоте отрисовки: 60 шагов в секунду.
+const SIM_STEP_MS = 1000 / 60;
+const MAX_FRAME_MS = 250;
+let clockLast = null, clockRemainder = 0;
+function resetGameClock(){
+    clockLast = null;
+    clockRemainder = 0;
+}
+function advanceGameClock(now, isActive, tick){
+    if (document.hidden || !isActive()) { resetGameClock(); return 0; }
+    if (clockLast === null) { clockLast = now; return 0; }
+    // Не догоняем время после зависания или возвращения из фоновой вкладки.
+    clockRemainder += Math.min(MAX_FRAME_MS, Math.max(0, now - clockLast));
+    clockLast = now;
+    let steps = 0;
+    while (clockRemainder + 1e-7 >= SIM_STEP_MS && isActive()){
+        clockRemainder = Math.max(0, clockRemainder - SIM_STEP_MS);
+        tick(1 / 60);
+        steps++;
+    }
+    if (!isActive()) resetGameClock();
+    return steps;
+}
+document.addEventListener('visibilitychange', resetGameClock);
+let simulationTime = 0;
 function loop(now){
-  const dt=Math.max(0,Math.min((now-lastTime)/1000,.05));lastTime=now;
-  if(screen==='game'){
-    if(!gameOver)update(dt);
-    if(screen==='game')draw(now);
-  }
+  advanceGameClock(now, () => screen === 'game' && !gameOver, dt => {
+    simulationTime += SIM_STEP_MS;
+    update(dt);
+  });
+  if(screen==='game')draw(simulationTime);
   requestAnimationFrame(loop);
 }
 function update(dt){
+  updateBackground(dt);
   updateBot(dt);
   updateSoldiers(dt);
   updateArcher(p1,dt);updateArcher(p2,dt);
@@ -963,11 +993,20 @@ function drawHills(c, baseY, amp, color, alpha){
 }
 
 /* ОТРИСОВКА (с драконом и огнём) */
+function updateBackground(dt){
+  for(const cl of clouds){
+    cl.x += cl.speed * dt;
+    if(cl.x > 2200) cl.x = -250;
+  }
+  for(const d of dustMotes){
+    d.x += d.vx * dt; d.y += d.vy * dt;
+    if(d.x > 1920) d.x = 0;
+    if(d.y < 150 || d.y > 900) d.vy *= -1;
+  }
+}
 function draw(now){
   ctx.drawImage(bgCanvas, 0, 0);
   for (const cl of clouds){
-    cl.x += cl.speed * 0.016;
-    if (cl.x > 2200) cl.x = -250;
     drawCloud(ctx, cl.x, cl.y, cl.scale);
   }
   const t = now / 1000;
@@ -980,9 +1019,6 @@ function draw(now){
     ctx.lineTo(g.x + g.lean + sway, g.y - g.h); ctx.stroke();
   }
   for (const d of dustMotes){
-    d.x += d.vx * 0.016; d.y += d.vy * 0.016;
-    if (d.x > 1920) d.x = 0;
-    if (d.y < 150 || d.y > 900) d.vy *= -1;
     ctx.fillStyle = `rgba(255,240,200,${d.alpha})`;
     ctx.beginPath(); ctx.arc(d.x, d.y, d.size, 0, Math.PI*2); ctx.fill();
   }
@@ -999,7 +1035,7 @@ function draw(now){
   // огненные частицы
   for (const fp of fireParticles){
     const a = Math.max(0, fp.life / fp.maxLife);
-    ctx.fillStyle = `rgba(255,${100 + Math.random()*100},30,${a*0.9})`;
+    ctx.fillStyle = `rgba(255,${100 + (0.5 + 0.5*Math.sin(now/45+fp.x*0.13+fp.y*0.07))*100},30,${a*0.9})`;
     ctx.beginPath(); ctx.arc(fp.x, fp.y, fp.size, 0, Math.PI*2); ctx.fill();
     ctx.fillStyle = `rgba(255,240,120,${a*0.6})`;
     ctx.beginPath(); ctx.arc(fp.x, fp.y, fp.size*0.5, 0, Math.PI*2); ctx.fill();
@@ -1009,7 +1045,7 @@ function draw(now){
   for (const p of particles){
     const a = Math.max(0, p.life / p.maxLife);
     if (p.type === 'spark'){
-      ctx.fillStyle = `rgba(255,${180 + Math.random()*60},80,${a})`;
+      ctx.fillStyle = `rgba(255,${180 + (0.5 + 0.5*Math.sin(now/45+p.x*0.13+p.y*0.07))*60},80,${a})`;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
     } else if (p.type === 'dust'){
       ctx.fillStyle = `rgba(180,160,120,${a*0.4})`;
@@ -1609,6 +1645,7 @@ for(const id of [1,2]){
 
 const pages=['main-menu','bank-menu','difficulty-menu','menu-settings','banks-settings','pause-menu','result-menu'];
 function showPage(id){
+  resetGameClock();
   screen=id;
   $('lobby').hidden=false;$('lobby').classList.toggle('main-screen',id==='main-menu');
   $('game').hidden=true;$('game').classList.remove('active');
@@ -1619,6 +1656,7 @@ function showPage(id){
   if(id==='main-menu'||id==='pause-menu'||id==='result-menu')pauseMusic();
 }
 function showGame(){
+  resetGameClock();
   screen='game';$('lobby').hidden=true;$('game').hidden=false;$('game').classList.add('active');
   fitScreen();document.activeElement?.blur?.();wakeAudio();startMusic();
 }
@@ -1655,13 +1693,14 @@ function renderDifficulty(){
 function startGame(){
   if(!banksReady)return;
   SENTENCES=bankSentences(selectedBank);if(!SENTENCES.length){showPage('bank-menu');return;}
+  simulationTime=0;
   p1=makePlayer(1);p2=makePlayer(2);gameOver=false;particles.length=0;fireParticles.length=0;corpses=[];arrows=[];dragons=[];
   loadSentence(p1);loadSentence(p2);
   $('p1label').textContent='СИНИЙ КОРОЛЬ — '+(gameMode==='solo'?'ТЫ · WASD':'WASD');
   $('p2label').textContent=gameMode==='solo'?'КРАСНЫЙ КОРОЛЬ — БОТ · '+difficulty:'КРАСНЫЙ КОРОЛЬ — СТРЕЛКИ';
   $('p2hint').textContent=gameMode==='solo'?'Бот расставляет запятые самостоятельно.':'←/→ — двигать · ↑ — поставить запятую · ↓ — следующее';
   $('p2actions').hidden=gameMode==='solo';$('p2panel').classList.toggle('bot',gameMode==='solo');
-  showGame();draw(performance.now());
+  showGame();draw(simulationTime);
 }
 function syncSound(){
   document.querySelectorAll('.sound-toggle').forEach(el=>el.checked=soundEnabled);

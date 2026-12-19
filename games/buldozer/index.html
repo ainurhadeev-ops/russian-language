@@ -273,6 +273,8 @@
         const WORLD_W = 1920;
         const WORLD_H = 1080;
         const TILE = 40;
+        const GAP_SIZE = 56; // 8 extra units on every side of a 40-unit cube
+        const ROUND_WORDS = 3;
         const PLAYER_SIZE = 44;
         const MOVE_SPEED = 4.375; // +25% относительно 3.5
         const TOP_MARGIN = 56;
@@ -299,10 +301,8 @@
         let insertReady = false, insertLoading = false;
         let selectedBank = 'mix';
         let chosenCount = 2;
-        let wrongFlash = [0,0];
         let customWords = ['', ''];
         let playerCount = 2;
-        let missingIndices = [[], []];
         let screen = 'menu';
         let settingsOpen = false;
         let bankReady = false;
@@ -454,45 +454,111 @@ function bankValidation(list){
             return [...new Set(banks.flatMap(b=>b.words))].map(parseGap).filter(Boolean);
         }
 
-        function eligibleGapGroups(id) {
-            const groups = Object.create(null);
-            for(const g of entriesForBank(id))(groups[g.word.length] ||= []).push(g);
-            // Do not pit the same spelled word against itself, even with a different gap.
-            return Object.values(groups).filter(group=>new Set(group.map(g=>g.word)).size>=2);
+        function shuffle(list) {
+            const copy=list.slice();
+            for(let i=copy.length-1;i>0;i--){
+                const j=Math.floor(Math.random()*(i+1));
+                [copy[i],copy[j]]=[copy[j],copy[i]];
+            }
+            return copy;
+        }
+
+        function uniqueGaps(id) {
+            const seen=new Set();
+            return shuffle(entriesForBank(id)).filter(g=>{
+                if(seen.has(g.word))return false;
+                seen.add(g.word);return true;
+            });
+        }
+
+        function gapPairs(id) {
+            const groups=new Map();
+            for(const g of uniqueGaps(id)){
+                if(!groups.has(g.word.length))groups.set(g.word.length,[]);
+                groups.get(g.word.length).push(g);
+            }
+            const pairs=[];
+            for(const group of groups.values()){
+                for(let i=0;i+1<group.length;i+=2)pairs.push([group[i],group[i+1]]);
+            }
+            return shuffle(pairs);
         }
 
         function chooseGaps() {
-            if(playerCount===1){
-                const first=pickWord(entriesForBank(selectedBank));
-                return [first];
-            }
-            const group=pickWord(eligibleGapGroups(selectedBank));
-            const first=pickWord(group);
-            return [first,pickWord(group.filter(g=>g.word!==first.word))];
+            if(playerCount===1)return [uniqueGaps(selectedBank).slice(0,ROUND_WORDS)];
+            const pairs=gapPairs(selectedBank).slice(0,ROUND_WORDS);
+            return [pairs.map(p=>p[0]),pairs.map(p=>p[1])];
         }
 
         function canPlayBank(id,count){
-            return insertReady&&(count===1?entriesForBank(id).length>0:eligibleGapGroups(id).length>0);
+            return insertReady&&(count===1?uniqueGaps(id).length>=ROUND_WORDS:gapPairs(id).length>=ROUND_WORDS);
         }
 
         function slotRect(z,index){
-            return {x:z.x+15+index*(TILE+4),y:z.y+55,w:TILE,h:TILE};
+            if(mode!=='insert')return {x:z.x+15+index*(TILE+4),y:z.y+55,w:TILE,h:TILE};
+            const gap=index===z.entry.index;
+            const size=gap?GAP_SIZE:TILE;
+            return {x:z.x+15+index*(TILE+4)+(index>z.entry.index?GAP_SIZE-TILE:0),
+                y:z.y+42+(GAP_SIZE-size)/2,w:size,h:size};
+        }
+
+        function cubeInSlot(slot){
+            return {x:slot.x+(slot.w-TILE)/2,y:slot.y+(slot.h-TILE)/2,w:TILE,h:TILE};
+        }
+
+        function wordBarrier(z){
+            return {x:z.x+15,y:z.y+42,w:z.w-30,h:GAP_SIZE};
+        }
+
+        function playerSolids(){
+            return mode==='insert'?obstacles.concat(depositZones.map(wordBarrier)):obstacles;
+        }
+
+        function cubeSolids(){
+            if(mode!=='insert')return obstacles;
+            const tiles=[];
+            for(const z of depositZones){
+                for(let j=0;j<z.entry.word.length;j++){
+                    if(j===z.entry.index){
+                        if(z.solved)tiles.push(cubeInSlot(slotRect(z,j)));
+                    }else tiles.push(slotRect(z,j));
+                }
+            }
+            return obstacles.concat(tiles);
+        }
+
+        function expanded(rect, margin){
+            return {x:rect.x-margin,y:rect.y-margin,w:rect.w+margin*2,h:rect.h+margin*2};
+        }
+
+        // Axis sweep: stops at the nearest obstacle face even after a fast impulse.
+        function moveAxis(body,delta,axis,solids){
+            if(!delta)return false;
+            const size=axis==='x'?'w':'h',other=axis==='x'?'y':'x',otherSize=axis==='x'?'h':'w';
+            const start=body[axis];
+            let end=clamp(start+delta,axis==='x'?0:TOP_MARGIN,(axis==='x'?WORLD_W:WORLD_H)-body[size]);
+            for(const o of solids){
+                if(body[other]>=o[other]+o[otherSize]||body[other]+body[otherSize]<=o[other])continue;
+                if(delta>0&&start+body[size]<=o[axis]+0.001&&end+body[size]>o[axis])
+                    end=Math.min(end,o[axis]-body[size]);
+                if(delta<0&&start>=o[axis]+o[size]-0.001&&end<o[axis]+o[size])
+                    end=Math.max(end,o[axis]+o[size]);
+            }
+            // Never introduce new overlap when pushed sideways by another body.
+            const test={...body,[axis]:end};
+            if(solids.some(o=>rectsIntersect(test,o)&&!rectsIntersect(body,o)))end=start;
+            body[axis]=end;
+            return Math.abs(end-(start+delta))>0.001;
         }
 
         function maskedWord(i){
-            const mark=missingIndices[i][0];
-            return mode==='insert'&&!collected[i].length?words[i].slice(0,mark)+'_'+words[i].slice(mark+1):words[i];
+            return mode==='insert'?depositZones.filter(z=>z.owner===i).map(z=>z.solved?z.entry.word:z.entry.mask).join(' · '):words[i];
         }
 
         function createLevel() {
             collected = [[], []];
-            missingIndices = [[], []];
-            wrongFlash=[0,0];
-            if(mode==='insert'){
-                const gaps=chooseGaps();
-                words=gaps.map(g=>g.word);
-                missingIndices=gaps.map(g=>[g.index]);
-            }else words=chooseWords();
+            const gaps=mode==='insert'?chooseGaps():null;
+            words=mode==='collect'?chooseWords():[];
 
             gameWon = false;
             winner = null;
@@ -526,10 +592,16 @@ function bankValidation(list){
             ];
 
             if(mode==='insert'){
-                depositZones=depositZones.slice(0,playerCount).map((z,i)=>{
-                    const w=30+words[i].length*(TILE+4)-4;
-                    return {...z,w,x:i===0?WORLD_W-80-w:80,h:140};
-                });
+                const base=depositZones;
+                depositZones=[];
+                for(let owner=0;owner<playerCount;owner++){
+                    for(let row=0;row<ROUND_WORDS;row++){
+                        const entry=gaps[owner][row];
+                        const w=30+entry.word.length*(TILE+4)-4+(GAP_SIZE-TILE);
+                        depositZones.push({...base[owner],owner,row,entry,solved:false,flash:0,w,
+                            x:owner===0?WORLD_W-80-w:80,y:82+row*282,h:130});
+                    }
+                }
             }
 
             warehouse = { x: WORLD_W / 2 - 100, y: WORLD_H - 150, w: 200, h: 110 };
@@ -572,23 +644,31 @@ function bankValidation(list){
 
             obstacles = [];
             const wallCount = 8 + Math.floor(Math.random() * 5);
-            for (let i = 0; i < wallCount; i++) {
+            function clearObstacle(rect){
+                return mode!=='insert'||(!depositZones.some(z=>rectsIntersect(rect,expanded(z,56)))&&
+                    !rectsIntersect(rect,expanded(warehouse,50))&&
+                    !players.some(p=>rectsIntersect(rect,expanded(p,65)))&&
+                    !obstacles.some(o=>rectsIntersect(rect,expanded(o,48))));
+            }
+            for (let i = 0, attempts=0; i < wallCount && attempts<wallCount*60; attempts++) {
                 const horizontal = Math.random() > 0.5;
                 const w = horizontal ? 120 + Math.random() * 180 : 28;
                 const h = horizontal ? 28 : 120 + Math.random() * 180;
                 const x = 200 + Math.random() * (WORLD_W - 400 - w);
                 const y = 250 + Math.random() * (WORLD_H - 500 - h);
-                obstacles.push({ type: 'wall', x, y, w, h });
+                const wall={type:'wall',x,y,w,h};
+                if(clearObstacle(wall)){obstacles.push(wall);i++;}
             }
             const rockCount = 6 + Math.floor(Math.random() * 4);
-            for (let i = 0; i < rockCount; i++) {
+            for (let i = 0, attempts=0; i < rockCount && attempts<rockCount*60; attempts++) {
                 const r = 22 + Math.random() * 16;
                 const x = 200 + Math.random() * (WORLD_W - 400);
                 const y = 250 + Math.random() * (WORLD_H - 500);
-                obstacles.push({
+                const rock={
                     type: 'rock', x: x - r, y: y - r,
                     w: r * 2, h: r * 2, cx: x, cy: y, r
-                });
+                };
+                if(clearObstacle(rock)){obstacles.push(rock);i++;}
             }
 
             cubes = [];
@@ -597,7 +677,7 @@ function bankValidation(list){
                 if (mode === 'collect') {
                     for (const ch of words[i]) allLetters.push(ch);
                 } else {
-                    for (const idx of missingIndices[i]) allLetters.push(words[i][idx]);
+                    for (const z of depositZones.filter(z=>z.owner===i)) allLetters.push(z.entry.letter);
                 }
             }
             const noiseCount = 10 + Math.floor(Math.random() * 6);
@@ -641,6 +721,21 @@ function bankValidation(list){
                     collides ||
                     placed.some(p => Math.hypot(p.x - x, p.y - y) < 60)
                 ));
+                if(mode==='insert'&&(collides||placed.some(p=>Math.hypot(p.x-x,p.y-y)<60))){
+                    // Deterministic backup for dense maps: never place an answer inside a wall or a word.
+                    let found=false;
+                    for(let yy=TOP_MARGIN+10;yy<WORLD_H-TILE&&!found;yy+=20){
+                        for(let xx=10;xx<WORLD_W-TILE;xx+=20){
+                            const rect={x:xx,y:yy,w:TILE,h:TILE};
+                            if(obstacles.some(o=>rectsIntersect(rect,o))||
+                               depositZones.some(z=>rectsIntersect(rect,expanded(z,20)))||
+                               rectsIntersect(rect,expanded(warehouse,10))||
+                               players.some(p=>rectsIntersect(rect,expanded(p,10)))||
+                               placed.some(p=>Math.hypot(p.x-xx,p.y-yy)<60))continue;
+                            x=xx;y=yy;found=true;break;
+                        }
+                    }
+                }
                 placed.push({ x, y });
                 cubes.push({
                     x, y, w: TILE, h: TILE, vx: 0, vy: 0,
@@ -663,6 +758,11 @@ function bankValidation(list){
         window.addEventListener('blur', () => { keys = {}; });
 
         function movePlayer(p, dx, dy) {
+            if(mode==='insert'){
+                const solids=playerSolids();
+                moveAxis(p,dx,'x',solids);moveAxis(p,dy,'y',solids);
+                return;
+            }
             p.x += dx;
             for (const o of obstacles) {
                 if (rectsIntersect(p, o)) {
@@ -690,13 +790,15 @@ function bankValidation(list){
                     if (overlapX < overlapY) {
                         const dir = (p.x + p.w / 2 < c.x + c.w / 2) ? 1 : -1;
                         c.vx += dir * 2.5;
-                        if (dir > 0) p.x = c.x - p.w;
-                        else p.x = c.x + c.w;
+                        const next=dir>0?c.x-p.w:c.x+c.w;
+                        if(mode==='insert')moveAxis(p,next-p.x,'x',playerSolids());
+                        else p.x=next;
                     } else {
                         const dir = (p.y + p.h / 2 < c.y + c.h / 2) ? 1 : -1;
                         c.vy += dir * 2.5;
-                        if (dir > 0) p.y = c.y - p.h;
-                        else p.y = c.y + c.h;
+                        const next=dir>0?c.y-p.h:c.y+c.h;
+                        if(mode==='insert')moveAxis(p,next-p.y,'y',playerSolids());
+                        else p.y=next;
                     }
                 }
             }
@@ -738,12 +840,17 @@ function bankValidation(list){
         }
 
         function updateCubes() {
+            const solids=mode==='insert'?cubeSolids():null;
             for (const c of cubes) {
                 if (c.deposited) continue;
                 c.vx *= 0.92;
                 c.vy *= 0.92;
                 if (Math.abs(c.vx) < 0.05) c.vx = 0;
                 if (Math.abs(c.vy) < 0.05) c.vy = 0;
+                if(solids){
+                    if(moveAxis(c,c.vx,'x',solids))c.vx=0;
+                    if(moveAxis(c,c.vy,'y',solids))c.vy=0;
+                }else{
                 c.x += c.vx;
                 for (const o of obstacles) {
                     if (rectsIntersect(c, o)) {
@@ -764,6 +871,7 @@ function bankValidation(list){
                 if (c.x + c.w > WORLD_W) { c.x = WORLD_W - c.w; c.vx = 0; }
                 if (c.y < TOP_MARGIN) { c.y = TOP_MARGIN; c.vy = 0; }
                 if (c.y + c.h > WORLD_H) { c.y = WORLD_H - c.h; c.vy = 0; }
+                }
                 for (const other of cubes) {
                     if (other === c || other.deposited) continue;
                     if (rectsIntersect(c, other)) {
@@ -771,14 +879,24 @@ function bankValidation(list){
                         const overlapY = Math.min(c.y + c.h, other.y + other.h) - Math.max(c.y, other.y);
                         if (overlapX < overlapY) {
                             const dir = (c.x + c.w / 2 < other.x + other.w / 2) ? -1 : 1;
-                            c.x += dir * overlapX * 0.5;
-                            other.x -= dir * overlapX * 0.5;
+                            if(solids){
+                                moveAxis(c,dir*overlapX*0.5,'x',solids);
+                                moveAxis(other,-dir*overlapX*0.5,'x',solids);
+                            }else{
+                                c.x += dir * overlapX * 0.5;
+                                other.x -= dir * overlapX * 0.5;
+                            }
                             c.vx = dir * 1.5;
                             other.vx = -dir * 1.5;
                         } else {
                             const dir = (c.y + c.h / 2 < other.y + other.h / 2) ? -1 : 1;
-                            c.y += dir * overlapY * 0.5;
-                            other.y -= dir * overlapY * 0.5;
+                            if(solids){
+                                moveAxis(c,dir*overlapY*0.5,'y',solids);
+                                moveAxis(other,-dir*overlapY*0.5,'y',solids);
+                            }else{
+                                c.y += dir * overlapY * 0.5;
+                                other.y -= dir * overlapY * 0.5;
+                            }
                             c.vy = dir * 1.5;
                             other.vy = -dir * 1.5;
                         }
@@ -806,27 +924,23 @@ function bankValidation(list){
             for (let i = 0; i < playerCount; i++) {
                 let needed;
                 if (mode === 'collect') {
-                    needed = words[i].split('').filter(l => !collected[i].includes(l));
+                    needed = words[i].slice(collected[i].length).split('');
                 } else {
-                    needed = missingIndices[i]
-                        .map(idx => words[i][idx])
-                        .filter(l => !collected[i].includes(l));
+                    needed = depositZones.filter(z=>z.owner===i&&!z.solved).map(z=>z.entry.letter);
                 }
                 if (needed.length > 0) {
                     allLetters.push(needed[Math.floor(Math.random() * needed.length)]);
                 }
             }
-            for (let i = 0; i < 2; i++) {
-                allLetters.push(ALPHABET[Math.floor(Math.random() * ALPHABET.length)]);
-            }
+            while(allLetters.length<4)allLetters.push(pickWord(ALPHABET));
             const cx = warehouse.x + warehouse.w / 2;
             const cy = warehouse.y + warehouse.h / 2;
             const baseAngle = Math.random() * Math.PI * 2;
             for (let i = 0; i < allLetters.length; i++) {
                 const angle = baseAngle + (i * Math.PI / 2);
                 const speed = 5 + Math.random() * 3;
-                const startX = cx - TILE / 2;
-                const startY = cy - TILE / 2;
+                const startX = cx - TILE / 2 + Math.cos(angle)*44;
+                const startY = cy - TILE / 2 + Math.sin(angle)*44;
                 cubes.push({
                     x: startX, y: startY, w: TILE, h: TILE,
                     vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
@@ -840,38 +954,53 @@ function bankValidation(list){
             for(const c of cubes){
                 if(c.deposited)continue;
                 const cx=c.x+c.w/2,cy=c.y+c.h/2;
+                if(mode==='insert'){
+                    for(const z of depositZones){
+                        if(z.solved)continue;
+                        const slot=slotRect(z,z.entry.index);
+                        if(cx<=slot.x||cx>=slot.x+slot.w||cy<=slot.y||cy>=slot.y+slot.h)continue;
+                        if(c.letter!==z.entry.letter){
+                            z.flash=65;
+                            // Reject towards the side the moving cube came from.
+                            const fromTop=c.vy>0||(c.vy===0&&cy<slot.y+slot.h/2);
+                            c.x=clamp(c.x,slot.x,slot.x+slot.w-TILE);
+                            c.y=fromTop?slot.y-TILE-2:slot.y+slot.h+2;
+                            c.vy=fromTop?-3.2:3.2;c.vx=0;
+                            spawnParticles(cx,cy,'#e94560');
+                            break;
+                        }
+                        const centered=cubeInSlot(slot);
+                        // Avoid locking a cube on top of another free cube already in the cell.
+                        if(cubes.some(other=>other!==c&&!other.deposited&&rectsIntersect(other,centered)))continue;
+                        c.deposited=true;c.depositOwner=z.owner;c.depositIndex=z.row;
+                        c.x=centered.x;c.y=centered.y;c.vx=0;c.vy=0;
+                        z.solved=true;z.flash=0;
+                        collected[z.owner].push(c.letter);
+                        spawnParticles(c.x+TILE/2,c.y+TILE/2,z.color);
+                        if(collected[z.owner].length===ROUND_WORDS){
+                            gameWon=true;winner=players[z.owner];
+                            showMessage('🎉 Победа!<div class="sub">'+winner.name+' восстановил все 3 слова!</div>');
+                            return;
+                        }
+                        break;
+                    }
+                    continue;
+                }
                 for(let i=0;i<playerCount;i++){
                     const z=depositZones[i],nextIndex=collected[i].length;
-                    let slotIndex,expected;
-                    if(mode==='insert'){
-                        if(nextIndex>=1)continue;
-                        slotIndex=missingIndices[i][0];
-                        const slot=slotRect(z,slotIndex);
-                        if(cx<=slot.x||cx>=slot.x+TILE||cy<=slot.y||cy>=slot.y+TILE)continue;
-                        expected=words[i][slotIndex];
-                        if(c.letter!==expected){
-                            // Move back out of the empty cell, not into another letter.
-                            wrongFlash[i]=65;
-                            c.y=slot.y+TILE+2;c.vy=2.8;c.vx=0;
-                            spawnParticles(cx,cy,'#e94560');
-                            continue;
-                        }
-                    }else{
-                        if(nextIndex>=words[i].length||cx<=z.x||cx>=z.x+z.w||cy<=z.y||cy>=z.y+z.h)continue;
-                        slotIndex=nextIndex;expected=words[i][nextIndex];
-                        if(c.letter!==expected)continue;
-                    }
+                    if(nextIndex>=words[i].length||cx<=z.x||cx>=z.x+z.w||cy<=z.y||cy>=z.y+z.h)continue;
+                    if(c.letter!==words[i][nextIndex])continue;
                     c.deposited=true;c.depositOwner=i;c.depositIndex=nextIndex;
-                    const slot=slotRect(z,slotIndex);
+                    const slot=slotRect(z,nextIndex);
                     c.x=slot.x;c.y=slot.y;c.vx=0;c.vy=0;
                     collected[i].push(c.letter);
                     spawnParticles(c.x+TILE/2,c.y+TILE/2,z.color);
-                    const totalNeeded=mode==='collect'?words[i].length:1;
-                    if(collected[i].length===totalNeeded){
+                    if(collected[i].length===words[i].length){
                         gameWon=true;winner=players[i];
-                        showMessage('🎉 Победа!<div class="sub">'+winner.name+(mode==='insert'?' восстановил слово: ':' собрал слово: ')+words[i]+'</div>');
+                        showMessage('🎉 Победа!<div class="sub">'+winner.name+' собрал слово: '+words[i]+'</div>');
                         return;
                     }
+                    break;
                 }
             }
         }
@@ -898,6 +1027,12 @@ function bankValidation(list){
                 const el=document.getElementById('p'+(i+1)+'-word');
                 el.parentElement.parentElement.style.display='';
                 el.innerHTML='';
+                if(mode==='insert'){
+                    el.textContent=collected[i].length+' / '+ROUND_WORDS;
+                    el.title=maskedWord(i);
+                    continue;
+                }
+                el.title='';
                 const shown=maskedWord(i);
                 for(let j=0;j<shown.length;j++){
                     const span=document.createElement('span');
@@ -930,7 +1065,7 @@ function bankValidation(list){
                 pushCubes(p);
             }
 
-            wrongFlash=wrongFlash.map(n=>Math.max(0,n-1));
+            if(mode==='insert')for(const z of depositZones)z.flash=Math.max(0,z.flash-1);
             updateMagnet();
             updateCubes();
             updateWarehouse();
@@ -1009,7 +1144,8 @@ function bankValidation(list){
             ctx.lineWidth = 4;
             ctx.strokeRect(0, 0, WORLD_W, WORLD_H);
 
-            for (let i = 0; i < playerCount; i++) drawDepositZone(depositZones[i], i);
+            if(mode==='insert')for(const z of depositZones)drawDepositZone(z,z.owner);
+            else for (let i = 0; i < playerCount; i++) drawDepositZone(depositZones[i], i);
             drawWarehouse();
 
             // Вспышка магнита (короткая)
@@ -1095,22 +1231,28 @@ function bankValidation(list){
             ctx.fillStyle = z.color;
             ctx.font = 'bold 13px Arial';
             ctx.textAlign = 'center';
-            ctx.fillText(mode==='insert'?'СЛОВО ИГРОКА '+(idx+1):'ЗОНА ИГРОКА '+(idx+1), z.x + z.w / 2, z.y + 18);
+            ctx.fillText(mode==='insert'?'ИГРОК '+(idx+1)+' · СЛОВО '+(z.row+1):'ЗОНА ИГРОКА '+(idx+1), z.x + z.w / 2, z.y + 18);
             if(mode==='insert'){
-                const missing=missingIndices[idx][0];
-                for(let j=0;j<words[idx].length;j++){
+                const missing=z.entry.index;
+                for(let j=0;j<z.entry.word.length;j++){
                     const slot=slotRect(z,j);
-                    if(j===missing&&!collected[idx].length){
-                        ctx.fillStyle=wrongFlash[idx]?'#802d39':'#1a2636';
-                        ctx.fillRect(slot.x,slot.y,TILE,TILE);
-                        ctx.strokeStyle=wrongFlash[idx]?'#ff697d':'#FFD700';
-                        ctx.lineWidth=3;ctx.setLineDash([5,4]);ctx.strokeRect(slot.x,slot.y,TILE,TILE);ctx.setLineDash([]);
-                        ctx.fillStyle='#ffeab0';ctx.font='bold 22px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',slot.x+TILE/2,slot.y+TILE/2);ctx.textBaseline='alphabetic';
-                    }else drawCube(slot.x,slot.y,words[idx][j],j===missing?z.color:'#c7d7bc','#263238');
+                    if(j===missing){
+                        ctx.fillStyle=z.solved?'rgba(255,255,255,.10)':z.flash?'#802d39':'#1a2636';
+                        ctx.fillRect(slot.x,slot.y,slot.w,slot.h);
+                        ctx.strokeStyle=z.solved?z.color:z.flash?'#ff697d':'#FFD700';
+                        ctx.lineWidth=3;ctx.setLineDash([5,4]);ctx.strokeRect(slot.x,slot.y,slot.w,slot.h);ctx.setLineDash([]);
+                        if(z.solved){
+                            const tile=cubeInSlot(slot);
+                            drawCube(tile.x,tile.y,z.entry.letter,z.color,'#263238');
+                        }else{
+                            ctx.fillStyle='#ffeab0';ctx.font='bold 22px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+                            ctx.fillText('?',slot.x+slot.w/2,slot.y+slot.h/2);ctx.textBaseline='alphabetic';
+                        }
+                    }else drawCube(slot.x,slot.y,z.entry.word[j],'#c7d7bc','#263238');
                 }
-                ctx.fillStyle=wrongFlash[idx]?'#ff8b99':'#e3ecd9';
-                ctx.font='bold 16px Arial';ctx.textAlign='center';
-                ctx.fillText(collected[idx].length?'Верно!':wrongFlash[idx]?'Не та буква':'Толкни букву в пропуск',z.x+z.w/2,z.y+124);
+                ctx.fillStyle=z.flash?'#ff8b99':'#e3ecd9';
+                ctx.font='bold 15px Arial';ctx.textAlign='center';
+                ctx.fillText(z.solved?'Верно!':z.flash?'Не та буква':'Толкни букву в пропуск',z.x+z.w/2,z.y+120);
                 return;
             }
             for (let i = 0; i < collected[idx].length; i++) {
@@ -1290,7 +1432,7 @@ function bankValidation(list){
                 button.type='button';button.className='menu-button-row';button.textContent=bank.name;
                 const available=canPlayBank(bank.id,chosenCount);
                 button.disabled=!available;
-                const count=document.createElement('small');count.textContent=bank.words.length+' слов'+(!available?' · Нет пары слов одинаковой длины':'');
+                const count=document.createElement('small');count.textContent=bank.words.length+' слов'+(!available?(chosenCount===1?' · Нужно 3 разных слова':' · Нужны 3 пары разных слов одинаковой длины'):'');
                 button.appendChild(count);button.addEventListener('click',()=>startGame(chosenCount,'insert',bank.id));
                 list.appendChild(button);
             }

@@ -19,3 +19,11 @@
 #gw-feedback,#gw-validation{margin-top:12px}
 @media(min-width:850px){.gw-layout{grid-template-columns:minmax(260px,1fr) minmax(0,2fr)}}
 @media(max-width:440px){.gw-filter{grid-template-columns:1fr}.gw-list{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}}
+
+/* Банки орфограмм */
+.ib-layout{display:grid;grid-template-columns:1fr;gap:24px;align-items:start}
+.ib-preview{display:flex;flex-wrap:wrap;gap:7px;max-height:420px;overflow:auto;margin:8px 0 16px}
+.ib-entry{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 9px;overflow-wrap:anywhere;max-width:100%;font-size:14px}
+.ib-invalid{color:var(--danger);background:#fff1f1;border-color:#e0aaa9}
+#ib-validation{margin-top:12px}
+@media(min-width:800px){.ib-layout{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}

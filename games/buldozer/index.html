@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Бульдозер-словесник: Дуэль</title>
+    <title>Бульдозер-словесник</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         html, body { width: 100%; height: 100%; overflow: hidden; background: #1a1a2e; }
@@ -161,6 +161,10 @@
         #start-menu a { display: inline-block; color: #becdd6; margin-top: 20px; font-size: 14px; text-decoration: underline; }
         #bank-status { margin-top: 10px; min-height: 1.3em; }
         #bank-retry { margin-top: 10px; padding: 9px 16px; background: #344756; color: #fff; border: 1px solid #637886; border-radius: 8px; cursor: pointer; }
+        .bank-scroll { max-height: min(45vh, 360px); overflow:auto; text-align:left; padding: 3px; }
+        .bank-info { display:flex; flex-direction:column; gap:4px; background:#344756; border:1px solid #637886; padding:12px; border-radius:10px; margin-bottom:8px; overflow-wrap:anywhere; }
+        .bank-info small {color:#bfcdd5;}
+        #bank-change-row button {margin:12px 0;padding:10px 14px;border:1px solid #e94560;background:#16213e;color:#fff;border-radius:8px;cursor:pointer}
         #game-menu-btn {
             position: fixed; top: 10px; left: 12px; z-index: 15;
             padding: 8px 14px; color: #eee; background: #16213e;
@@ -183,17 +187,37 @@
                 <h1>Бульдозер-словесник</h1>
                 <p>Собирай слова, толкай кубики с буквами и добирайся до своей зоны.</p>
                 <div class="menu-actions">
-                    <button class="menu-button-row solo" id="start-single" type="button" disabled onclick="startGame(1)">Одиночная тренировка<small>Один игрок · WASD</small></button>
-                    <button class="menu-button-row duel" id="start-duel" type="button" disabled onclick="startGame(2)">Игра вдвоём<small>Два игрока · WASD и стрелки</small></button>
+                    <button class="menu-button-row solo" id="start-single" type="button" onclick="showModeMenu(1)">Одиночная тренировка<small>Один игрок · WASD</small></button>
+                    <button class="menu-button-row duel" id="start-duel" type="button" onclick="showModeMenu(2)">Игра вдвоём<small>Два игрока · WASD и стрелки</small></button>
                     <button class="menu-button-row" type="button" onclick="showMenuSettings()">Настройки</button>
                 </div>
-                <p id="bank-status" role="status" aria-live="polite">Загрузка списка слов…</p>
-                <button id="bank-retry" type="button" hidden onclick="loadWordBank()">Повторить загрузку</button>
+                
                 <a href="../../#/games">← Все игры</a>
+            </section>
+            <section id="mode-menu" hidden>
+                <h2 id="mode-menu-title">Выбор режима</h2>
+                <div class="menu-actions">
+                    <button class="menu-button-row solo" id="choose-collect" type="button" disabled onclick="startGame(chosenCount,'collect')">Составь слово<small>Собери слово из кубиков с буквами</small></button>
+                    <button class="menu-button-row duel" id="choose-insert" type="button" disabled onclick="showBankMenu()">Вставь букву<small>Найди нужную букву и затолкни её в пропуск</small></button>
+                </div>
+                <p id="bank-status" role="status" aria-live="polite">Загрузка банков слов…</p>
+                <button id="bank-retry" type="button" hidden onclick="retryBanks()">Повторить загрузку</button>
+                <div class="menu-actions"><button class="menu-button-row" type="button" onclick="showMainMenu()">← Назад</button></div>
+            </section>
+            <section id="bank-menu" hidden>
+                <h2>Выбери банк слов</h2>
+                <div class="menu-actions bank-scroll" id="bank-choices"></div>
+                <div class="menu-actions"><button class="menu-button-row" type="button" onclick="showModeMenu()">← Назад</button></div>
+            </section>
+            <section id="banks-settings" hidden>
+                <h2>Банки слов</h2>
+                <div class="bank-scroll" id="settings-bank-list"></div>
+                <a class="bank-admin" href="https://russian-language.tatnet.app/#insert-banks" target="_blank" rel="noopener noreferrer">Редактирование в кабинете автора ↗</a>
+                <div class="menu-actions"><button class="menu-button-row" type="button" onclick="showMenuSettings()">← Назад</button></div>
             </section>
             <section id="menu-settings" hidden>
                 <h2>Настройки</h2>
-                <p>Этот раздел появится в следующих обновлениях.</p>
+                <div class="menu-actions"><button class="menu-button-row" type="button" onclick="showBanksSettings()">Банки слов<small>Список опубликованных банков</small></button></div>
                 <div class="menu-actions"><button class="menu-button-row" type="button" onclick="showMainMenu()">← Назад в меню</button></div>
             </section>
         </main>
@@ -218,35 +242,19 @@
     <div id="settings-modal">
         <div id="settings-content">
             <h2>Настройки игры</h2>
-            <label>Количество игроков:</label>
-            <div class="toggle-row">
-                <input type="radio" name="player-count" id="pc1" value="1">
-                <label for="pc1">1 игрок (WASD)</label>
+            <div id="collect-options">
+                <label for="word1-input">Слово для Игрока 1:</label>
+                <input type="text" id="word1-input" maxlength="12" placeholder="Оставьте пустым — случайное слово">
+                <div id="word2-field"><label for="word2-input">Слово для Игрока 2:</label>
+                <input type="text" id="word2-input" maxlength="12" placeholder="Оставьте пустым — случайное слово">
+                <p style="font-size:13px;color:#bbb;margin-top:8px;line-height:1.4">В дуэли слова одинаковой длины.</p></div>
             </div>
-            <div class="toggle-row">
-                <input type="radio" name="player-count" id="pc2" value="2" checked>
-                <label for="pc2">2 игрока (WASD + стрелки)</label>
-            </div>
-            <label>Режим игры:</label>
-            <div class="toggle-row">
-                <input type="radio" name="game-mode" id="mode-collect" value="collect" checked>
-                <label for="mode-collect">Собрать слово (буквы лежат на карте)</label>
-            </div>
-            <div class="toggle-row">
-                <input type="radio" name="game-mode" id="mode-insert" value="insert">
-                <label for="mode-insert">Вставить буквы (слово с пропусками)</label>
-            </div>
-            <label>Слово для Игрока 1:</label>
-            <input type="text" id="word1-input" placeholder="Оставьте пустым — случайное слово">
-            <label>Слово для Игрока 2:</label>
-            <input type="text" id="word2-input" placeholder="Оставьте пустым — случайное слово">
-            <p style="font-size:13px;color:#bbb;margin-top:8px;line-height:1.4">В дуэли слова одинаковой длины. Если вводите оба слова вручную, укажите одинаковое количество букв.</p>
-            <div class="toggle-row">
-                <input type="checkbox" id="hide-missing-toggle">
-                <label for="hide-missing-toggle">Скрывать пропущенные буквы звёздочками</label>
+            <div id="insert-options" hidden>
+                <p>Банк слов: <strong id="playing-bank"></strong></p>
+                <div id="bank-change-row"><button type="button" onclick="changeBank()">Выбрать другой банк</button></div>
             </div>
             <div id="settings-buttons">
-                <button onclick="saveSettings()">💾 Сохранить</button>
+                <button onclick="saveSettings()">Начать заново</button>
                 <button class="secondary" onclick="closeSettings()">Отмена</button>
             </div>
         </div>
@@ -287,7 +295,11 @@
         let particles = [];
         let decor;
         let mode = 'collect';
-        let hideMissing = false;
+        let insertBanks = [];
+        let insertReady = false, insertLoading = false;
+        let selectedBank = 'mix';
+        let chosenCount = 2;
+        let wrongFlash = [0,0];
         let customWords = ['', ''];
         let playerCount = 2;
         let missingIndices = [[], []];
@@ -320,31 +332,72 @@
             WORD_GROUPS = groups;
         }
 
-        async function loadWordBank() {
-            if (bankLoading) return;
-            bankLoading = true;
-            bankReady = false;
+        function updateBankButtons() {
+            document.getElementById('choose-collect').disabled = !bankReady;
+            document.getElementById('choose-insert').disabled = !insertReady;
             const status = document.getElementById('bank-status');
             const retry = document.getElementById('bank-retry');
-            document.getElementById('start-single').disabled = true;
-            document.getElementById('start-duel').disabled = true;
-            retry.hidden = true;
-            status.textContent = 'Загрузка списка слов…';
-            try {
-                const response = await fetch('./words.json', {
-                    cache: 'no-cache', credentials: 'omit', signal: AbortSignal.timeout(12000)
-                });
-                if (!response.ok) throw new Error('Список недоступен');
-                setWordBank(await response.json());
-                bankReady = true;
-                status.textContent = '';
-                document.getElementById('start-single').disabled = false;
-                document.getElementById('start-duel').disabled = false;
-            } catch {
-                status.textContent = 'Не удалось загрузить список слов. Проверьте подключение и повторите.';
-                retry.hidden = false;
-            } finally { bankLoading = false; }
+            status.textContent = bankLoading || insertLoading ? 'Загрузка банков слов…' : (!bankReady || !insertReady ? 'Не все банки удалось загрузить. Повторите загрузку.' : '');
+            retry.hidden = bankLoading || insertLoading || (bankReady && insertReady);
         }
+
+        async function loadWordBank() {
+            if (bankLoading) return;
+            bankLoading=true; bankReady=false; updateBankButtons();
+            try {
+                const response=await fetch('./words.json',{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(12000)});
+                if (!response.ok) throw Error('Список недоступен');
+                setWordBank(await response.json()); bankReady=true;
+            } catch {} finally {bankLoading=false;updateBankButtons();}
+        }
+
+        async function loadInsertBanks() {
+            if(insertLoading)return;
+            insertLoading=true;insertReady=false;updateBankButtons();
+            try {
+                const response=await fetch('./insert-banks.json',{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(12000)});
+                if(!response.ok)throw Error('Банки недоступны');
+                const value=await response.json(),error=bankValidation(value);
+                if(error)throw Error(error);
+                insertBanks=value;insertReady=true;
+            }catch{}finally{insertLoading=false;updateBankButtons();renderBankList();}
+        }
+
+        function retryBanks(){if(!bankReady)loadWordBank();if(!insertReady)loadInsertBanks();}
+
+        
+
+const INSERT_WORD=/^[а-яёА-ЯЁ]{2,18}$/u;
+function parseGap(value){
+    if(typeof value!=='string'||!INSERT_WORD.test(value))return null;
+    const marks=[...value.matchAll(/[А-ЯЁ]/gu)];
+    if(marks.length!==1)return null;
+    const index=marks[0].index;
+    const word=value.toUpperCase();
+    return {entry:value,word,index,letter:word[index],mask:word.slice(0,index)+'_'+word.slice(index+1)};
+}
+function bankValidation(list){
+    if(!Array.isArray(list)||list.length<1||list.length>60)return 'Нужен список из 1–60 банков.';
+    const ids=new Set(),names=new Set(),masks=new Map();let total=0;
+    for(const bank of list){
+        if(!bank||typeof bank.id!=='string'||!/^[a-z0-9-]{1,60}$/.test(bank.id)||bank.id==='mix'||ids.has(bank.id))return 'Некорректный или повторяющийся идентификатор банка.';
+        ids.add(bank.id);
+        if(typeof bank.name!=='string'||!bank.name.trim()||bank.name.length>100||names.has(bank.name.trim().toLocaleLowerCase('ru')))return 'Название банка должно быть уникальным (до 100 символов).';
+        names.add(bank.name.trim().toLocaleLowerCase('ru'));
+        if(!Array.isArray(bank.words)||!bank.words.length)return 'В каждом банке должно быть хотя бы одно слово.';
+        total+=bank.words.length;if(total>4000)return 'Максимум 4000 слов во всех банках.';
+        const seen=new Set();
+        for(const entry of bank.words){
+            const gap=parseGap(entry);
+            if(!gap)return 'Некорректное слово: '+String(entry).slice(0,40)+'. Нужна ровно одна заглавная буква, остальные строчные (2–18 букв).';
+            if(seen.has(entry))return 'Повтор в банке: '+entry+'.';
+            seen.add(entry);
+            if(masks.has(gap.mask)&&masks.get(gap.mask)!==gap.letter)return 'У пропуска '+gap.mask+' несколько ответов. Оставьте однозначный вариант.';
+            masks.set(gap.mask,gap.letter);
+        }
+    }
+    return '';
+}
 
         const ALPHABET = 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЭЮЯ';
 
@@ -396,25 +449,50 @@
             return [first, second];
         }
 
-        function generateMissing(word) {
-            const n = word.length;
-            const count = Math.max(1, Math.floor(n / 2));
-            const pool = [];
-            for (let i = 0; i < n; i++) pool.push(i);
-            for (let i = pool.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [pool[i], pool[j]] = [pool[j], pool[i]];
+        function entriesForBank(id) {
+            const banks=id==='mix'?insertBanks:insertBanks.filter(b=>b.id===id);
+            return [...new Set(banks.flatMap(b=>b.words))].map(parseGap).filter(Boolean);
+        }
+
+        function eligibleGapGroups(id) {
+            const groups = Object.create(null);
+            for(const g of entriesForBank(id))(groups[g.word.length] ||= []).push(g);
+            // Do not pit the same spelled word against itself, even with a different gap.
+            return Object.values(groups).filter(group=>new Set(group.map(g=>g.word)).size>=2);
+        }
+
+        function chooseGaps() {
+            if(playerCount===1){
+                const first=pickWord(entriesForBank(selectedBank));
+                return [first];
             }
-            return pool.slice(0, count).sort((a, b) => a - b);
+            const group=pickWord(eligibleGapGroups(selectedBank));
+            const first=pickWord(group);
+            return [first,pickWord(group.filter(g=>g.word!==first.word))];
+        }
+
+        function canPlayBank(id,count){
+            return insertReady&&(count===1?entriesForBank(id).length>0:eligibleGapGroups(id).length>0);
+        }
+
+        function slotRect(z,index){
+            return {x:z.x+15+index*(TILE+4),y:z.y+55,w:TILE,h:TILE};
+        }
+
+        function maskedWord(i){
+            const mark=missingIndices[i][0];
+            return mode==='insert'&&!collected[i].length?words[i].slice(0,mark)+'_'+words[i].slice(mark+1):words[i];
         }
 
         function createLevel() {
-            words = chooseWords();
             collected = [[], []];
             missingIndices = [[], []];
-            if (mode === 'insert') {
-                for (let i = 0; i < 2; i++) missingIndices[i] = generateMissing(words[i]);
-            }
+            wrongFlash=[0,0];
+            if(mode==='insert'){
+                const gaps=chooseGaps();
+                words=gaps.map(g=>g.word);
+                missingIndices=gaps.map(g=>[g.index]);
+            }else words=chooseWords();
 
             gameWon = false;
             winner = null;
@@ -446,6 +524,13 @@
                 { x: WORLD_W - 300, y: 90, w: 220, h: 140, color: '#4CAF50', label: 'ЗОНА 1' },
                 { x: 80, y: 90, w: 220, h: 140, color: '#2196F3', label: 'ЗОНА 2' }
             ];
+
+            if(mode==='insert'){
+                depositZones=depositZones.slice(0,playerCount).map((z,i)=>{
+                    const w=30+words[i].length*(TILE+4)-4;
+                    return {...z,w,x:i===0?WORLD_W-80-w:80,h:140};
+                });
+            }
 
             warehouse = { x: WORLD_W / 2 - 100, y: WORLD_H - 150, w: 200, h: 110 };
             warehouseCooldown = 0;
@@ -516,8 +601,14 @@
                 }
             }
             const noiseCount = 10 + Math.floor(Math.random() * 6);
-            for (let i = 0; i < noiseCount; i++) {
-                allLetters.push(ALPHABET[Math.floor(Math.random() * ALPHABET.length)]);
+            if(mode==='insert'){
+                // Give plausible alternatives as well as guaranteed answer cubes.
+                const vowels='АЕЁИОУЫЭЮЯ';
+                const pool=allLetters.every(ch=>vowels.includes(ch))?vowels:('АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ');
+                const distractors=[...pool].filter(ch=>!allLetters.includes(ch));
+                for(let i=0;i<noiseCount;i++)allLetters.push(pickWord(distractors));
+            }else{
+                for(let i=0;i<noiseCount;i++)allLetters.push(pickWord(ALPHABET));
             }
             for (let i = allLetters.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
@@ -746,40 +837,40 @@
         }
 
         function checkDeposit() {
-            for (const c of cubes) {
-                if (c.deposited) continue;
-                const cx = c.x + c.w / 2;
-                const cy = c.y + c.h / 2;
-                for (let i = 0; i < playerCount; i++) {
-                    const z = depositZones[i];
-                    if (cx > z.x && cx < z.x + z.w && cy > z.y && cy < z.y + z.h) {
-                        const nextIndex = collected[i].length;
-                        let expectedLetter;
-                        if (mode === 'collect') {
-                            if (nextIndex >= words[i].length) continue;
-                            expectedLetter = words[i][nextIndex];
-                        } else {
-                            if (nextIndex >= missingIndices[i].length) continue;
-                            expectedLetter = words[i][missingIndices[i][nextIndex]];
+            for(const c of cubes){
+                if(c.deposited)continue;
+                const cx=c.x+c.w/2,cy=c.y+c.h/2;
+                for(let i=0;i<playerCount;i++){
+                    const z=depositZones[i],nextIndex=collected[i].length;
+                    let slotIndex,expected;
+                    if(mode==='insert'){
+                        if(nextIndex>=1)continue;
+                        slotIndex=missingIndices[i][0];
+                        const slot=slotRect(z,slotIndex);
+                        if(cx<=slot.x||cx>=slot.x+TILE||cy<=slot.y||cy>=slot.y+TILE)continue;
+                        expected=words[i][slotIndex];
+                        if(c.letter!==expected){
+                            // Move back out of the empty cell, not into another letter.
+                            wrongFlash[i]=65;
+                            c.y=slot.y+TILE+2;c.vy=2.8;c.vx=0;
+                            spawnParticles(cx,cy,'#e94560');
+                            continue;
                         }
-                        if (c.letter === expectedLetter) {
-                            c.deposited = true;
-                            c.depositOwner = i;
-                            c.depositIndex = nextIndex;
-                            const slotIndex = mode === 'collect' ? nextIndex : missingIndices[i][nextIndex];
-                            c.x = z.x + 15 + slotIndex * (TILE + 4);
-                            c.y = z.y + 55;
-                            c.vx = 0; c.vy = 0;
-                            collected[i].push(c.letter);
-                            spawnParticles(c.x + TILE / 2, c.y + TILE / 2, z.color);
-                            const totalNeeded = mode === 'collect' ? words[i].length : missingIndices[i].length;
-                            if (collected[i].length === totalNeeded) {
-                                gameWon = true;
-                                winner = players[i];
-                                showMessage('🎉 Победа!<div class="sub">' + winner.name + ' собрал слово: ' + words[i] + '</div>');
-                                return;
-                            }
-                        }
+                    }else{
+                        if(nextIndex>=words[i].length||cx<=z.x||cx>=z.x+z.w||cy<=z.y||cy>=z.y+z.h)continue;
+                        slotIndex=nextIndex;expected=words[i][nextIndex];
+                        if(c.letter!==expected)continue;
+                    }
+                    c.deposited=true;c.depositOwner=i;c.depositIndex=nextIndex;
+                    const slot=slotRect(z,slotIndex);
+                    c.x=slot.x;c.y=slot.y;c.vx=0;c.vy=0;
+                    collected[i].push(c.letter);
+                    spawnParticles(c.x+TILE/2,c.y+TILE/2,z.color);
+                    const totalNeeded=mode==='collect'?words[i].length:1;
+                    if(collected[i].length===totalNeeded){
+                        gameWon=true;winner=players[i];
+                        showMessage('🎉 Победа!<div class="sub">'+winner.name+(mode==='insert'?' восстановил слово: ':' собрал слово: ')+words[i]+'</div>');
+                        return;
                     }
                 }
             }
@@ -803,88 +894,22 @@
         }
 
         function updateHUD() {
-            const el1 = document.getElementById('p1-word');
-            el1.innerHTML = '';
-            const word1 = words[0];
-            if (mode === 'collect') {
-                for (let j = 0; j < word1.length; j++) {
-                    const span = document.createElement('span');
-                    span.textContent = word1[j];
-                    span.style.color = j < collected[0].length ? players[0].color : '#666';
-                    el1.appendChild(span);
-                }
-            } else {
-                const missingSet = new Set(missingIndices[0]);
-                for (let j = 0; j < word1.length; j++) {
-                    const span = document.createElement('span');
-                    if (missingSet.has(j)) {
-                        if (collected[0].includes(word1[j])) {
-                            span.textContent = word1[j];
-                            span.style.color = players[0].color;
-                        } else if (hideMissing) {
-                            span.textContent = '*';
-                            span.style.color = '#FF9800';
-                        } else {
-                            span.textContent = word1[j];
-                            span.style.color = '#FF9800';
-                            span.style.opacity = '0.5';
-                        }
-                    } else {
-                        span.textContent = word1[j];
-                        span.style.color = players[0].color;
-                    }
-                    el1.appendChild(span);
+            for(let i=0;i<playerCount;i++){
+                const el=document.getElementById('p'+(i+1)+'-word');
+                el.parentElement.parentElement.style.display='';
+                el.innerHTML='';
+                const shown=maskedWord(i);
+                for(let j=0;j<shown.length;j++){
+                    const span=document.createElement('span');
+                    span.textContent=shown[j];
+                    span.style.color=mode==='collect'?(j<collected[i].length?players[i].color:'#666'):(shown[j]==='_'?'#FFD700':players[i].color);
+                    el.appendChild(span);
                 }
             }
-            const el2 = document.getElementById('p2-word');
-            if (playerCount === 2) {
-                el2.parentElement.parentElement.style.display = '';
-                el2.innerHTML = '';
-                const word2 = words[1];
-                if (mode === 'collect') {
-                    for (let j = 0; j < word2.length; j++) {
-                        const span = document.createElement('span');
-                        span.textContent = word2[j];
-                        span.style.color = j < collected[1].length ? players[1].color : '#666';
-                        el2.appendChild(span);
-                    }
-                } else {
-                    const missingSet = new Set(missingIndices[1]);
-                    for (let j = 0; j < word2.length; j++) {
-                        const span = document.createElement('span');
-                        if (missingSet.has(j)) {
-                            if (collected[1].includes(word2[j])) {
-                                span.textContent = word2[j];
-                                span.style.color = players[1].color;
-                            } else if (hideMissing) {
-                                span.textContent = '*';
-                                span.style.color = '#FF9800';
-                            } else {
-                                span.textContent = word2[j];
-                                span.style.color = '#FF9800';
-                                span.style.opacity = '0.5';
-                            }
-                        } else {
-                            span.textContent = word2[j];
-                            span.style.color = players[1].color;
-                        }
-                        el2.appendChild(span);
-                    }
-                }
-            } else {
-                el2.parentElement.parentElement.style.display = 'none';
-            }
-
-            // Таймер до магнита
-            const secs = Math.ceil(magnetTimer / 60);
-            const mins = Math.floor(secs / 60);
-            const rem = secs % 60;
-            document.getElementById('magnet-timer').textContent =
-                mins + ':' + rem.toString().padStart(2, '0');
-
-            let label = 'Режим: ' + (mode === 'collect' ? 'собрать слово' : 'вставить буквы') +
-                ' | Игроков: ' + playerCount;
-            document.getElementById('mode-label').textContent = label;
+            if(playerCount===1)document.getElementById('p2-word').parentElement.parentElement.style.display='none';
+            const secs=Math.ceil(magnetTimer/60);
+            document.getElementById('magnet-timer').textContent=Math.floor(secs/60)+':'+(secs%60).toString().padStart(2,'0');
+            document.getElementById('mode-label').textContent='Режим: '+(mode==='collect'?'собрать слово':'вставить букву')+' | Игроков: '+playerCount;
         }
 
         function update(now) {
@@ -905,6 +930,7 @@
                 pushCubes(p);
             }
 
+            wrongFlash=wrongFlash.map(n=>Math.max(0,n-1));
             updateMagnet();
             updateCubes();
             updateWarehouse();
@@ -1069,7 +1095,24 @@
             ctx.fillStyle = z.color;
             ctx.font = 'bold 13px Arial';
             ctx.textAlign = 'center';
-            ctx.fillText('ЗОНА ИГРОКА ' + (idx + 1), z.x + z.w / 2, z.y + 18);
+            ctx.fillText(mode==='insert'?'СЛОВО ИГРОКА '+(idx+1):'ЗОНА ИГРОКА '+(idx+1), z.x + z.w / 2, z.y + 18);
+            if(mode==='insert'){
+                const missing=missingIndices[idx][0];
+                for(let j=0;j<words[idx].length;j++){
+                    const slot=slotRect(z,j);
+                    if(j===missing&&!collected[idx].length){
+                        ctx.fillStyle=wrongFlash[idx]?'#802d39':'#1a2636';
+                        ctx.fillRect(slot.x,slot.y,TILE,TILE);
+                        ctx.strokeStyle=wrongFlash[idx]?'#ff697d':'#FFD700';
+                        ctx.lineWidth=3;ctx.setLineDash([5,4]);ctx.strokeRect(slot.x,slot.y,TILE,TILE);ctx.setLineDash([]);
+                        ctx.fillStyle='#ffeab0';ctx.font='bold 22px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',slot.x+TILE/2,slot.y+TILE/2);ctx.textBaseline='alphabetic';
+                    }else drawCube(slot.x,slot.y,words[idx][j],j===missing?z.color:'#c7d7bc','#263238');
+                }
+                ctx.fillStyle=wrongFlash[idx]?'#ff8b99':'#e3ecd9';
+                ctx.font='bold 16px Arial';ctx.textAlign='center';
+                ctx.fillText(collected[idx].length?'Верно!':wrongFlash[idx]?'Не та буква':'Толкни букву в пропуск',z.x+z.w/2,z.y+124);
+                return;
+            }
             for (let i = 0; i < collected[idx].length; i++) {
                 drawCube(z.x + 15 + i * (TILE + 4), z.y + 50,
                     collected[idx][i], z.color, '#1a1a2e');
@@ -1190,78 +1233,86 @@
         }
 
         function openSettings() {
-            if (screen !== 'playing') return;
-            settingsOpen = true;
-            keys = {};
-            document.getElementById('word1-input').value = customWords[0];
-            document.getElementById('word2-input').value = customWords[1];
-            document.getElementById('hide-missing-toggle').checked = hideMissing;
-            document.getElementById('mode-collect').checked = mode === 'collect';
-            document.getElementById('mode-insert').checked = mode === 'insert';
-            document.getElementById('pc1').checked = playerCount === 1;
-            document.getElementById('pc2').checked = playerCount === 2;
-            document.getElementById('settings-modal').style.display = 'flex';
+            if(screen!=='playing')return;
+            settingsOpen=true;keys={};
+            document.getElementById('collect-options').hidden=mode!=='collect';
+            document.getElementById('insert-options').hidden=mode!=='insert';
+            document.getElementById('word2-field').hidden=playerCount!==2;
+            document.getElementById('word1-input').value=customWords[0];
+            document.getElementById('word2-input').value=customWords[1];
+            document.getElementById('playing-bank').textContent=selectedBank==='mix'?'Микс всех банков':(insertBanks.find(b=>b.id===selectedBank)?.name||'');
+            document.getElementById('settings-modal').style.display='flex';
         }
-
         function closeSettings() {
-            settingsOpen = false;
-            keys = {};
-            document.getElementById('settings-modal').style.display = 'none';
+            settingsOpen=false;keys={};
+            document.getElementById('settings-modal').style.display='none';
             document.activeElement?.blur?.();
         }
-
         function saveSettings() {
-            const w1 = document.getElementById('word1-input').value.trim().toUpperCase();
-            const w2 = document.getElementById('word2-input').value.trim().toUpperCase();
-            if (w1 && !/^[А-ЯЁ]+$/.test(w1)) { alert('Слово 1: только русские буквы'); return; }
-            if (w2 && !/^[А-ЯЁ]+$/.test(w2)) { alert('Слово 2: только русские буквы'); return; }
-            const count = parseInt(document.querySelector('input[name="player-count"]:checked').value);
-            const error = validateWordPair(w1, w2, count);
-            if (error) { alert(error); return; }
-            customWords = [w1, w2];
-            hideMissing = document.getElementById('hide-missing-toggle').checked;
-            mode = document.querySelector('input[name="game-mode"]:checked').value;
-            playerCount = count;
-            closeSettings();
-            createLevel();
+            if(mode==='collect'){
+                const w1=document.getElementById('word1-input').value.trim().toUpperCase();
+                const w2=playerCount===2?document.getElementById('word2-input').value.trim().toUpperCase():'';
+                if([w1,w2].some(w=>w&&!/^[А-ЯЁ]{2,12}$/.test(w))){alert('Введите от 2 до 12 русских букв.');return;}
+                const error=validateWordPair(w1,w2,playerCount);
+                if(error){alert(error);return;}
+                customWords=[w1,w2];
+            }
+            closeSettings();createLevel();
         }
 
-        function showMainMenu() {
-            document.getElementById('menu-settings').hidden = true;
-            document.getElementById('main-menu').hidden = false;
+        const menuPages=['main-menu','mode-menu','bank-menu','menu-settings','banks-settings'];
+        function showPage(id){for(const page of menuPages)document.getElementById(page).hidden=page!==id;}
+        function showMainMenu(){showPage('main-menu');}
+        function showMenuSettings(){showPage('menu-settings');}
+        function showModeMenu(count=chosenCount){
+            chosenCount=count;
+            document.getElementById('mode-menu-title').textContent=count===1?'Одиночная тренировка':'Игра вдвоём';
+            showPage('mode-menu');updateBankButtons();
         }
-
-        function showMenuSettings() {
-            document.getElementById('main-menu').hidden = true;
-            document.getElementById('menu-settings').hidden = false;
+        function showBanksSettings(){renderBankList();showPage('banks-settings');}
+        function renderBankList(){
+            const list=document.getElementById('settings-bank-list');
+            list.replaceChildren();
+            if(!insertReady){list.textContent=insertLoading?'Загрузка…':'Банки пока недоступны.';return;}
+            for(const bank of insertBanks){
+                const item=document.createElement('div');item.className='bank-info';
+                const name=document.createElement('strong');name.textContent=bank.name;
+                const count=document.createElement('small');count.textContent=bank.words.length+' слов';
+                item.append(name,count);list.appendChild(item);
+            }
         }
-
-        function returnToMenu() {
-            screen = 'menu';
-            closeSettings();
-            keys = {};
-            document.getElementById('hud').hidden = true;
-            document.getElementById('settings-btn').hidden = true;
-            document.getElementById('game-menu-btn').hidden = true;
-            document.getElementById('msg').style.display = 'none';
-            showMainMenu();
-            document.getElementById('start-menu').hidden = false;
+        function showBankMenu(){
+            if(!insertReady)return;
+            showPage('bank-menu');
+            const list=document.getElementById('bank-choices');list.replaceChildren();
+            for(const bank of [{id:'mix',name:'Микс всех банков',words:entriesForBank('mix')},...insertBanks]){
+                const button=document.createElement('button');
+                button.type='button';button.className='menu-button-row';button.textContent=bank.name;
+                const available=canPlayBank(bank.id,chosenCount);
+                button.disabled=!available;
+                const count=document.createElement('small');count.textContent=bank.words.length+' слов'+(!available?' · Нет пары слов одинаковой длины':'');
+                button.appendChild(count);button.addEventListener('click',()=>startGame(chosenCount,'insert',bank.id));
+                list.appendChild(button);
+            }
         }
-
-        function startGame(count) {
-            if (!bankReady || ![1, 2].includes(count)) return;
-            playerCount = count;
-            // После одиночной тренировки введённые слова могут не подходить для дуэли.
-            // Если пары нет, начинаем новый раунд со случайными словами.
-            if (validateWordPair(customWords[0], customWords[1], playerCount)) customWords = ['', ''];
-            keys = {};
-            screen = 'playing';
-            document.getElementById('start-menu').hidden = true;
-            document.getElementById('hud').hidden = false;
-            document.getElementById('settings-btn').hidden = false;
-            document.getElementById('game-menu-btn').hidden = false;
-            document.activeElement?.blur?.();
-            createLevel();
+        function returnToMenu(){
+            screen='menu';closeSettings();keys={};
+            document.getElementById('hud').hidden=true;
+            document.getElementById('settings-btn').hidden=true;
+            document.getElementById('game-menu-btn').hidden=true;
+            document.getElementById('msg').style.display='none';
+            showMainMenu();document.getElementById('start-menu').hidden=false;
+        }
+        function changeBank(){chosenCount=playerCount;returnToMenu();showBankMenu();}
+        function startGame(count,newMode='collect',bank='mix') {
+            if(![1,2].includes(count))return;
+            if(newMode==='collect'?!bankReady:!canPlayBank(bank,count))return;
+            playerCount=count;chosenCount=count;mode=newMode;selectedBank=bank;
+            if(mode==='collect'&&validateWordPair(customWords[0],customWords[1],playerCount))customWords=['',''];
+            keys={};screen='playing';
+            document.getElementById('start-menu').hidden=true;
+            for(const id of ['hud','settings-btn','game-menu-btn'])document.getElementById(id).hidden=false;
+            document.activeElement?.blur?.();createLevel();
         }
 
         function loop(now) {
@@ -1273,6 +1324,7 @@
         }
 
         loadWordBank();
+        loadInsertBanks();
         requestAnimationFrame(loop);
     </script>
 </body>

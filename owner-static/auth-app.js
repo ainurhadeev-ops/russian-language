@@ -4,6 +4,7 @@ import {makeRemember,REMEMBER_KEY} from './remember-session.js';
 import {mountDashboard} from './dashboard-view.js';
 import {mountEditor} from './editor-view.js';
 import {mountGameWords} from './game-words-view.js';
+import {mountInsertBanks} from './insert-banks-view.js';
 const app=document.getElementById('app');
 // Never present a password form on GitHub Pages or non-HTTPS origins.
 // The trial cabinet is deployed only at TatNet's technical HTTPS domain.
@@ -122,18 +123,19 @@ function showCode(error=''){
 async function enterOwner(){
   const r=run;const allowed=await roleCheck('owner');if(r!==run)return;
   if(!allowed){reset('Сервер не подтвердил полный доступ.');return}
-  phase='owner';history.replaceState(null,'',location.pathname+location.search+(location.hash==='#game-words'?'#game-words':'#overview'));await renderRoute();
+  phase='owner';history.replaceState(null,'',location.pathname+location.search+(['#game-words','#insert-banks'].includes(location.hash)?location.hash:'#overview'));await renderRoute();
 }
 async function renderRoute(){
   if(phase!=='owner')return;
-  const hash=location.hash||'#overview',gameWords=hash==='#game-words',editor=hash.startsWith('#editor')||gameWords;
+  const hash=location.hash||'#overview',gameWords=hash==='#game-words',insertBanks=hash==='#insert-banks',editor=hash.startsWith('#editor')||gameWords||insertBanks;
   if(currentEditor&&hash!==currentHash&&disposer?.canLeave&&!disposer.canLeave()){history.replaceState(null,'',currentHash);return}
   const r=run,allowed=await roleCheck('owner');if(r!==run||phase!=='owner'||hash!==(location.hash||'#overview'))return;
   if(!allowed){reset('Вход истёк или права отозваны. Войди снова.');return}
   if(!editor&&!currentEditor&&disposer){currentHash=hash;document.getElementById(hash.slice(1))?.scrollIntoView();return}
-  clearView();app.replaceChildren(document.getElementById(gameWords?'game-words-template':editor?'editor-template':'dashboard-template').content.cloneNode(true));
+  clearView();app.replaceChildren(document.getElementById(insertBanks?'insert-banks-template':gameWords?'game-words-template':editor?'editor-template':'dashboard-template').content.cloneNode(true));
   currentEditor=editor;currentHash=hash;
-  if(gameWords)disposer=mountGameWords();
+  if(insertBanks)disposer=mountInsertBanks();
+  else if(gameWords)disposer=mountGameWords();
   else if(editor)disposer=mountEditor(new URLSearchParams(hash.split('?')[1]||''));
   else{
     document.body.classList.add('dashboard');disposer={cleanup:mountDashboard()};

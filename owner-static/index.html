@@ -5,8 +5,8 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://a6621c1622da5b0289383b7fe049d389.supa.tatnet.cloud https://ainurhadeev-ops.github.io https://raw.githubusercontent.com; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Кабинет автора — Русский язык</title>
-<link rel="stylesheet" href="style.css?v=gamewords1"><link rel="stylesheet" href="dashboard.css">
-<script defer src="content.js"></script><script type="module" src="auth-app.js?v=gamewords1"></script>
+<link rel="stylesheet" href="style.css?v=insertbanks1"><link rel="stylesheet" href="dashboard.css">
+<script defer src="content.js"></script><script type="module" src="auth-app.js?v=insertbanks1"></script>
 </head><body><div id="app"><main class="shell main"><p>Загрузка кабинета…</p><noscript>Для входа нужен JavaScript.</noscript></main></div>
 <template id="dashboard-template">
   <a class="skip" href="#overview">Перейти к содержанию</a>
@@ -23,6 +23,7 @@
         <a href="#bank">База материалов</a>
         <a href="#exams">Экзамены</a>
         <a href="#game-words">Игры: список слов</a>
+        <a href="#insert-banks">Игры: банки пропусков</a>
         <a href="#quality">Контроль наполнения</a>
         <a href="#analytics">Статистика учеников</a>
         <a href="#publication">Публикация</a>
@@ -47,7 +48,8 @@
           <a href="#editor?tab=products" class="dash-action"><strong>+ Продукт</strong><small>Авторское пособие или курс</small></a>
           <a href="#editor?tab=models" class="dash-action"><strong>Экзаменационные связи</strong><small>Номера заданий и год</small></a>
           <a href="#editor?tab=site" class="dash-action"><strong>Профиль автора</strong><small>Имя и описание ресурса</small></a>
-          <a href="#game-words" class="dash-action"><strong>Игры: список слов</strong><small>Управление словами Бульдозера</small></a>
+          <a href="#game-words" class="dash-action"><strong>Игры: список слов</strong><small>Составь слово — Бульдозер</small></a>
+          <a href="#insert-banks" class="dash-action"><strong>Игры: банки пропусков</strong><small>Вставь букву — Бульдозер</small></a>
         </div>
       </section>
       <section id="bank" class="dash-section" aria-labelledby="bank-heading">
@@ -108,7 +110,7 @@
     <div class="row"><a href="#overview">Дэшборд автора</a><a href="https://ainurhadeev-ops.github.io/russian-language/#/games">На сайт →</a><button type="button" class="btn quiet" data-logout>Выйти</button></div>
   </div></header>
   <main class="shell main">
-    <div class="gw-heading"><div><h1>Список слов Бульдозера</h1><p class="lead">Добавляйте и удаляйте слова для одиночной тренировки и дуэли.</p></div><a class="btn secondary" href="https://ainurhadeev-ops.github.io/russian-language/games/buldozer/index.html?v=3" target="_blank" rel="noopener noreferrer">Открыть игру ↗</a></div>
+    <div class="gw-heading"><div><h1>Список слов Бульдозера</h1><p class="lead">Добавляйте и удаляйте слова для одиночной тренировки и дуэли.</p></div><a class="btn secondary" href="https://ainurhadeev-ops.github.io/russian-language/games/buldozer/index.html?v=4" target="_blank" rel="noopener noreferrer">Открыть игру ↗</a></div>
     <div class="panel gw-publication">
       <div class="row"><button id="gw-export" class="btn" type="button" disabled>Выгрузить words.json</button><button id="gw-reload" class="btn secondary" type="button">Загрузить список из GitHub</button></div>
       <p class="small muted" style="margin-top:12px">Чтобы опубликовать изменения, выгрузите файл и передайте его ChatGPT для обновления GitHub. Игра не меняется автоматически.</p>
@@ -133,6 +135,43 @@
         <p id="gw-groups" class="small muted"></p>
       </section>
     </div>
+  </main>
+</template>
+<template id="insert-banks-template">
+  <header class="header"><div class="shell header-inner">
+    <a class="brand" href="#overview"><span class="brand-mark">Аа</span><strong>Русский язык</strong></a>
+    <div class="row"><a href="#overview">Дэшборд автора</a><a href="#game-words">Составь слово</a><button type="button" class="btn quiet" data-logout>Выйти</button></div>
+  </div></header>
+  <main class="shell main">
+    <div class="gw-heading"><div><h1>Банки слов · Вставь букву</h1><p class="lead">Один банк — один список слов с обозначенными пропусками.</p></div><a class="btn secondary" href="https://ainurhadeev-ops.github.io/russian-language/games/buldozer/index.html?v=4" target="_blank" rel="noopener noreferrer">Открыть игру ↗</a></div>
+    <div class="panel gw-publication">
+      <div class="row"><button id="ib-export" type="button" class="btn" disabled>Выгрузить insert-banks.json</button><button id="ib-reload" type="button" class="btn secondary">Загрузить из GitHub</button></div>
+      <p class="small muted" style="margin-top:12px">Выгрузите файл и передайте его ChatGPT для публикации. До этого игра использует прежние банки.</p>
+      <p id="ib-source" role="status" class="small muted">Загрузка…</p>
+      <label class="field">Загрузить сохранённый файл <input id="ib-import" type="file" accept=".json,application/json" disabled></label>
+      <p id="ib-feedback" role="status" class="small muted"></p>
+    </div>
+    <section class="panel section">
+      <div class="gw-heading"><h2>Редактор банков</h2><button id="ib-new" class="btn secondary" type="button" disabled>+ Новый банк</button></div>
+      <label class="field">Выбрать банк<select id="ib-select" disabled></select></label>
+      <div id="ib-form" hidden>
+        <div class="ib-layout">
+          <div>
+            <label class="field">Название банка<input id="ib-title" type="text" maxlength="100"></label>
+            <label class="field">Слова<textarea id="ib-words" rows="12" maxlength="120000" placeholder="отрАсль&#10;стрЕла&#10;акАдемия"></textarea></label>
+            <p class="small muted">Одна заглавная буква в каждом слове — это пропуск. Например, <strong>отрАсль</strong> → отр_сль. Остальные буквы строчные. Слова по одному на строку (или через пробел/запятую), от 2 до 18 букв.</p>
+            <button type="button" class="btn quiet danger" id="ib-delete">Удалить банк</button>
+          </div>
+          <div>
+            <h3>Предпросмотр пропусков</h3>
+            <p class="small muted" id="ib-summary"></p>
+            <div class="ib-preview" id="ib-preview"></div>
+            <p class="small muted">Для дуэли нужна пара разных слов одинаковой длины; остальные слова доступны в одиночной тренировке.</p>
+          </div>
+        </div>
+      </div>
+      <p id="ib-validation" class="small danger" role="status" aria-live="polite"></p>
+    </section>
   </main>
 </template>
 </body></html>

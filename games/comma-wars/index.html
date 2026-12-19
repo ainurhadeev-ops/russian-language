@@ -29,7 +29,7 @@
   *,*:before,*:after{box-sizing:border-box}
   body{color:#fff}
   #game{display:none;position:absolute;}
-  #game[hidden],#lobby[hidden],.lobby-panel[hidden],.game-actions[hidden]{display:none!important}
+  [hidden]{display:none!important}
   #game.active{display:block}
   #lobby{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:20px;isolation:isolate;
       background:linear-gradient(180deg,rgba(8,10,16,.12),rgba(8,10,16,.65)),url('poster_no_text.webp') center/cover no-repeat,#101620;}
@@ -1623,6 +1623,7 @@ function showGame(){
   fitScreen();document.activeElement?.blur?.();wakeAudio();startMusic();
 }
 function resumeGame(){if(screen==='pause-menu'&&!gameOver&&p1&&p2)showGame();}
+function taskCount(n){const k=n%100,d=n%10;return n+' '+(k>=11&&k<=14?'заданий':d===1?'задание':d>=2&&d<=4?'задания':'заданий');}
 function renderBankMenu(){
   const list=$('bank-choices');list.replaceChildren();
   $('bank-status').textContent=banksLoading?'Загрузка банков…':bankError;
@@ -1630,7 +1631,7 @@ function renderBankMenu(){
   if(!banksReady)return;
   for(const bank of [{id:'mix',name:'Микс всех банков',sentences:bankSentences('mix')},...banks]){
     const button=document.createElement('button');button.type='button';button.className='cw-button';button.textContent=bank.name;
-    const count=document.createElement('small');count.textContent=bank.sentences.length+' заданий';button.appendChild(count);
+    const count=document.createElement('small');count.textContent=taskCount(bank.sentences.length);button.appendChild(count);
     button.onclick=()=>{selectedBank=bank.id;if(gameMode==='solo')showPage('difficulty-menu');else startGame();};
     list.appendChild(button);
   }
@@ -1639,7 +1640,7 @@ function renderPublishedBanks(){
   const list=$('published-banks');list.replaceChildren();
   if(!banksReady){list.textContent=banksLoading?'Загрузка…':'Банки пока недоступны.';return;}
   for(const bank of banks){
-    const el=document.createElement('p');el.textContent=bank.name+' · '+bank.sentences.length+' заданий';list.appendChild(el);
+    const el=document.createElement('p');el.textContent=bank.name+' · '+taskCount(bank.sentences.length);list.appendChild(el);
   }
 }
 function renderDifficulty(){

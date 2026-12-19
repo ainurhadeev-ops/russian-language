@@ -3,10 +3,10 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://a6621c1622da5b0289383b7fe049d389.supa.tatnet.cloud; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://a6621c1622da5b0289383b7fe049d389.supa.tatnet.cloud https://ainurhadeev-ops.github.io https://raw.githubusercontent.com; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Кабинет автора — Русский язык</title>
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="dashboard.css">
-<script defer src="content.js"></script><script type="module" src="auth-app.js"></script>
+<link rel="stylesheet" href="style.css?v=gamewords1"><link rel="stylesheet" href="dashboard.css">
+<script defer src="content.js"></script><script type="module" src="auth-app.js?v=gamewords1"></script>
 </head><body><div id="app"><main class="shell main"><p>Загрузка кабинета…</p><noscript>Для входа нужен JavaScript.</noscript></main></div>
 <template id="dashboard-template">
   <a class="skip" href="#overview">Перейти к содержанию</a>
@@ -22,6 +22,7 @@
         <a href="#overview" aria-current="location">Обзор</a>
         <a href="#bank">База материалов</a>
         <a href="#exams">Экзамены</a>
+        <a href="#game-words">Игры: список слов</a>
         <a href="#quality">Контроль наполнения</a>
         <a href="#analytics">Статистика учеников</a>
         <a href="#publication">Публикация</a>
@@ -46,6 +47,7 @@
           <a href="#editor?tab=products" class="dash-action"><strong>+ Продукт</strong><small>Авторское пособие или курс</small></a>
           <a href="#editor?tab=models" class="dash-action"><strong>Экзаменационные связи</strong><small>Номера заданий и год</small></a>
           <a href="#editor?tab=site" class="dash-action"><strong>Профиль автора</strong><small>Имя и описание ресурса</small></a>
+          <a href="#game-words" class="dash-action"><strong>Игры: список слов</strong><small>Управление словами Бульдозера</small></a>
         </div>
       </section>
       <section id="bank" class="dash-section" aria-labelledby="bank-heading">
@@ -100,4 +102,37 @@
 <div class="panel"><div class="row"><button id="export" class="btn">Выгрузить content.js</button><button id="backup" class="btn secondary">Резервная копия JSON</button></div><label class="field" style="margin-top:12px">Загрузить резервную копию JSON <input type="file" id="import" accept=".json,application/json"></label><p class="small muted" id="notice" role="status">При закрытии редактора несохранённые изменения пропадут.</p></div>
 <div class="tabs" id="editor-tabs"></div>
 <div id="editor-area"></div></main></template>
+<template id="game-words-template">
+  <header class="header"><div class="shell header-inner">
+    <a class="brand" href="#overview"><span class="brand-mark">Аа</span><strong>Русский язык</strong></a>
+    <div class="row"><a href="#overview">Дэшборд автора</a><a href="https://ainurhadeev-ops.github.io/russian-language/#/games">На сайт →</a><button type="button" class="btn quiet" data-logout>Выйти</button></div>
+  </div></header>
+  <main class="shell main">
+    <div class="gw-heading"><div><h1>Список слов Бульдозера</h1><p class="lead">Добавляйте и удаляйте слова для одиночной тренировки и дуэли.</p></div><a class="btn secondary" href="https://ainurhadeev-ops.github.io/russian-language/games/buldozer/index.html?v=3" target="_blank" rel="noopener noreferrer">Открыть игру ↗</a></div>
+    <div class="panel gw-publication">
+      <div class="row"><button id="gw-export" class="btn" type="button" disabled>Выгрузить words.json</button><button id="gw-reload" class="btn secondary" type="button">Загрузить список из GitHub</button></div>
+      <p class="small muted" style="margin-top:12px">Чтобы опубликовать изменения, выгрузите файл и передайте его ChatGPT для обновления GitHub. Игра не меняется автоматически.</p>
+      <p id="gw-source" class="small muted" role="status">Загружаем опубликованный список…</p>
+      <label class="field">Загрузить ранее сохранённый words.json <input id="gw-import" type="file" accept=".json,application/json" disabled></label>
+      <p class="small"><a href="https://ainurhadeev-ops.github.io/russian-language/games/buldozer/words.json" target="_blank" rel="noopener noreferrer">Посмотреть опубликованный файл ↗</a></p>
+    </div>
+    <div class="gw-layout section">
+      <section class="panel" aria-labelledby="gw-add-heading">
+        <h2 id="gw-add-heading">Добавить слова</h2>
+        <label class="field">Одно или несколько слов<textarea id="gw-input" rows="5" maxlength="26000" placeholder="Например: карандаш, пирожное, яблоко" disabled></textarea></label>
+        <p class="small muted">Русские буквы, 2–12 букв в слове. Разделяйте слова пробелом, запятой или новой строкой. Повторы не добавляются.</p>
+        <button id="gw-add" class="btn" type="button" disabled>Добавить</button>
+        <p id="gw-feedback" class="small muted" role="status" aria-live="polite"></p>
+        <p id="gw-validation" class="small muted"></p>
+      </section>
+      <section class="panel" aria-labelledby="gw-list-heading">
+        <div class="gw-heading"><h2 id="gw-list-heading">Банк слов</h2><strong id="gw-total" class="gw-count">—</strong></div>
+        <div class="gw-filter"><label class="field">Поиск<input id="gw-search" type="search" placeholder="Найти слово" disabled></label><label class="field">Длина<select id="gw-length" disabled><option value="">Все слова</option></select></label></div>
+        <p id="gw-summary" class="small muted" aria-live="polite"></p>
+        <div id="gw-list" class="gw-list"></div>
+        <p id="gw-groups" class="small muted"></p>
+      </section>
+    </div>
+  </main>
+</template>
 </body></html>

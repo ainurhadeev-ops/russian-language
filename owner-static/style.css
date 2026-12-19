@@ -7,3 +7,15 @@
 .remember-choice input{flex-shrink:0;margin:3px 0 0}
 .remember-choice strong{display:block;font-size:15px;font-weight:650}
 .remember-choice small{display:block;color:var(--muted);font-size:13px;margin-top:3px}
+/* Список слов игры: адаптивный локальный редактор. */
+.gw-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.gw-heading h2{margin-bottom:6px}.gw-layout{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+.gw-filter{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,160px);gap:10px}
+.gw-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:7px;max-height:520px;overflow:auto;padding:3px 4px 8px 0;margin-bottom:12px}
+.gw-word{display:flex;align-items:center;justify-content:space-between;gap:5px;border:1px solid var(--line);border-radius:8px;min-width:0;padding:5px 5px 5px 9px;background:var(--bg);font-size:14px}
+.gw-word span{overflow-wrap:anywhere;min-width:0}.gw-word button{border:0;background:transparent;color:var(--danger);min-width:40px;min-height:40px;border-radius:6px;font-size:22px;line-height:1;flex-shrink:0}.gw-word button:hover{background:#fff1f1}
+.gw-count{background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:4px 10px;white-space:nowrap}
+.gw-publication label.field{margin-top:12px}.gw-publication p{margin-bottom:8px}
+#gw-feedback,#gw-validation{margin-top:12px}
+@media(min-width:850px){.gw-layout{grid-template-columns:minmax(260px,1fr) minmax(0,2fr)}}
+@media(max-width:440px){.gw-filter{grid-template-columns:1fr}.gw-list{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}}

@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Бульдозер-словесник: Дуэль</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -126,11 +127,79 @@
         }
         #settings-buttons button.secondary { background: #16213e; border: 1px solid #e94560; }
         #settings-buttons button:hover { opacity: 0.9; }
+
+        [hidden] { display: none !important; }
+        button:focus-visible, a:focus-visible { outline: 3px solid #f9cc68; outline-offset: 4px; }
+        #start-menu {
+            position: fixed; inset: 0; z-index: 45;
+            display: flex; align-items: center; justify-content: center;
+            overflow: auto; padding: 24px;
+            font-family: Arial, sans-serif; color: #f0f3f5;
+            background: radial-gradient(ellipse at 50% 30%, #293b45 0%, #162735 44%, #13182b 100%);
+        }
+        .menu-panel {
+            width: min(100%, 450px); padding: 32px;
+            border: 1px solid #425969; border-radius: 22px;
+            background: #182636; box-shadow: 0 24px 70px #080f1988;
+            text-align: center;
+        }
+        .menu-panel h1 { font-size: clamp(29px, 5vw, 40px); line-height: 1.12; letter-spacing: -1px; margin: 0 0 15px; }
+        .menu-panel h2 { font-size: 28px; margin-bottom: 12px; }
+        .menu-panel p { color: #aebdca; font-size: 15px; line-height: 1.55; }
+        .menu-actions { display: grid; gap: 12px; margin: 26px 0 18px; }
+        .menu-button-row {
+            display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+            text-align: left; padding: 17px 19px; min-height: 62px; width: 100%;
+            font: 700 17px Arial,sans-serif; color: #fff;
+            border: 1px solid #637886; border-radius: 12px; background: #344756; cursor: pointer;
+        }
+        .menu-button-row small { font-size: 13px; font-weight: normal; opacity: .9; }
+        .menu-button-row.solo { background: #2e694c; border-color: #69b17e; }
+        .menu-button-row.duel { background: #275b7b; border-color: #67acd8; }
+        .menu-button-row:hover:not(:disabled) { filter: brightness(1.16); }
+        .menu-button-row:disabled { opacity: .5; cursor: not-allowed; }
+        #start-menu a { display: inline-block; color: #becdd6; margin-top: 20px; font-size: 14px; text-decoration: underline; }
+        #bank-status { margin-top: 10px; min-height: 1.3em; }
+        #bank-retry { margin-top: 10px; padding: 9px 16px; background: #344756; color: #fff; border: 1px solid #637886; border-radius: 8px; cursor: pointer; }
+        #game-menu-btn {
+            position: fixed; top: 10px; left: 12px; z-index: 15;
+            padding: 8px 14px; color: #eee; background: #16213e;
+            border: 1px solid #e94560; border-radius: 8px; cursor: pointer; font: 14px Arial,sans-serif;
+        }
+        #game-menu-btn:hover { background: #e94560; }
+        @media (max-width: 680px) {
+            #start-menu { padding: 16px; }
+            .menu-panel { padding: 24px 18px; }
+            #hud { top: 52px; max-width: 96vw; gap: 8px; padding: 6px 9px; white-space: normal; font-size: 13px; }
+            #hud .word { font-size: 15px; letter-spacing: 1px; }
+        }
     </style>
 </head>
 <body>
     <canvas id="game"></canvas>
-    <div id="hud">
+    <div id="start-menu">
+        <main class="menu-panel">
+            <section id="main-menu">
+                <h1>Бульдозер-словесник</h1>
+                <p>Собирай слова, толкай кубики с буквами и добирайся до своей зоны.</p>
+                <div class="menu-actions">
+                    <button class="menu-button-row solo" id="start-single" type="button" disabled onclick="startGame(1)">Одиночная тренировка<small>Один игрок · WASD</small></button>
+                    <button class="menu-button-row duel" id="start-duel" type="button" disabled onclick="startGame(2)">Игра вдвоём<small>Два игрока · WASD и стрелки</small></button>
+                    <button class="menu-button-row" type="button" onclick="showMenuSettings()">Настройки</button>
+                </div>
+                <p id="bank-status" role="status" aria-live="polite">Загрузка списка слов…</p>
+                <button id="bank-retry" type="button" hidden onclick="loadWordBank()">Повторить загрузку</button>
+                <a href="../../#/games">← Все игры</a>
+            </section>
+            <section id="menu-settings" hidden>
+                <h2>Настройки</h2>
+                <p>Этот раздел появится в следующих обновлениях.</p>
+                <div class="menu-actions"><button class="menu-button-row" type="button" onclick="showMainMenu()">← Назад в меню</button></div>
+            </section>
+        </main>
+    </div>
+    <button id="game-menu-btn" type="button" hidden onclick="returnToMenu()">← Меню</button>
+    <div id="hud" hidden>
         <div>
             <span class="p1">🟢 <span class="word" id="p1-word">—</span></span>
             <div class="mode" id="mode-label">Режим: собрать слово</div>
@@ -143,7 +212,7 @@
             <div class="mode" id="magnet-label">до импульса</div>
         </div>
     </div>
-    <button id="settings-btn" onclick="openSettings()">⚙️ Настройки</button>
+    <button id="settings-btn" hidden onclick="openSettings()">⚙️ Настройки</button>
     <div id="msg"></div>
 
     <div id="settings-modal">
@@ -222,33 +291,61 @@
         let customWords = ['', ''];
         let playerCount = 2;
         let missingIndices = [[], []];
+        let screen = 'menu';
+        let settingsOpen = false;
+        let bankReady = false;
+        let bankLoading = false;
 
         // Магнит (только импульс)
         let magnetTimer = 0;
         let magnetFlash = 0;   // короткая вспышка при срабатывании
         const magnetPos = { x: WORLD_W / 2, y: WORLD_H / 2 };
 
-        const WORDS = [
-            // 20 исходных слов без дублей
-            'КОТ', 'ДОМ', 'СОК', 'ЛЕС', 'МИР', 'СЫР', 'НОС', 'РАК', 'МОРЕ', 'ЗИМА',
-            'ВЕСНА', 'КНИГА', 'СТОЛ', 'ОКНО', 'РОЗА', 'ЛИСА', 'СОБАКА', 'МАШИНА', 'ЯБЛОКО', 'ТЕЛЕФОН',
-            // 100 новых слов
-            'МАК', 'САД', 'ЛУК', 'ДУБ', 'СОН', 'РОТ', 'КИТ', 'БАК', 'БОК', 'ВЕК',
-            'РИС', 'ЖУК', 'СУП', 'ПАР', 'ЧАС', 'ЛЁД', 'ЙОД', 'ЗАЛ', 'МЕЛ', 'ШАР',
-            'РЕКА', 'ГОРА', 'ПОЛЕ', 'НЕБО', 'ЗВОН', 'КЛЮЧ', 'МОСТ', 'СНЕГ', 'ГРОМ', 'ЛИСТ',
-            'ЛУНА', 'ПЛАЩ', 'ПЕЧЬ', 'КОНЬ', 'СЛОН', 'ВОЛК', 'УТКА', 'РЫБА', 'КРАБ', 'ЦИРК',
-            'ПЕСОК', 'ТРАВА', 'ВЕТЕР', 'КАПЛЯ', 'СКАЛА', 'ПТИЦА', 'ЗЕБРА', 'БЕЛКА', 'МЫШКА', 'КОШКА',
-            'ЛОДКА', 'ПАРТА', 'ЧАШКА', 'ЛОЖКА', 'ВИЛКА', 'САХАР', 'БАТОН', 'ГРУША', 'СЛИВА', 'ЛИМОН',
-            'ОБЛАКО', 'СОЛНЦЕ', 'РАДУГА', 'БЕРЁЗА', 'КАЛИНА', 'МАЛИНА', 'РЯБИНА', 'ОРЕШЕК', 'ОГУРЕЦ', 'КОРОВА',
-            'ЛОШАДЬ', 'СВИНЬЯ', 'КРОЛИК', 'ПАУЧОК', 'БАРСУК', 'СИНИЦА', 'СОРОКА', 'ВОРОНА', 'КНИЖКА', 'СУНДУК',
-            'РОМАШКА', 'МОРКОВЬ', 'КАПУСТА', 'ЖУРАВЛЬ', 'МЕДВЕДЬ', 'МУРАВЕЙ', 'ВОРОБЕЙ', 'ПИНГВИН', 'ДЕЛЬФИН', 'КАРТИНА',
-            'ТЕТРАДЬ', 'УЧЕБНИК', 'ЛИНЕЙКА', 'АЛФАВИТ', 'КОРАБЛЬ', 'САМОЛЁТ', 'ТРАМВАЙ', 'АВТОБУС', 'МОЛОТОК', 'ФОНАРИК'
-        ];
-        // Фактическое число букв определяет группу — ручных ошибок больше нет.
-        const WORD_GROUPS = Object.create(null);
-        for (const word of WORDS) {
-            (WORD_GROUPS[word.length] ||= []).push(word);
+        // Публичный список слов хранится отдельно в words.json на GitHub Pages.
+        let WORDS = [];
+        let WORD_GROUPS = Object.create(null);
+
+        function setWordBank(value) {
+            if (!Array.isArray(value) || value.length < 2 || value.length > 2000 ||
+                value.some(w => typeof w !== 'string' || !/^[А-ЯЁ]{2,12}$/.test(w)) ||
+                new Set(value).size !== value.length) {
+                throw new Error('Некорректный список слов');
+            }
+            const groups = Object.create(null);
+            for (const word of value) (groups[word.length] ||= []).push(word);
+            if (!Object.values(groups).some(group => group.length >= 2)) {
+                throw new Error('Для дуэли нужна хотя бы одна пара слов равной длины');
+            }
+            WORDS = value.slice();
+            WORD_GROUPS = groups;
         }
+
+        async function loadWordBank() {
+            if (bankLoading) return;
+            bankLoading = true;
+            bankReady = false;
+            const status = document.getElementById('bank-status');
+            const retry = document.getElementById('bank-retry');
+            document.getElementById('start-single').disabled = true;
+            document.getElementById('start-duel').disabled = true;
+            retry.hidden = true;
+            status.textContent = 'Загрузка списка слов…';
+            try {
+                const response = await fetch('./words.json', {
+                    cache: 'no-cache', credentials: 'omit', signal: AbortSignal.timeout(12000)
+                });
+                if (!response.ok) throw new Error('Список недоступен');
+                setWordBank(await response.json());
+                bankReady = true;
+                status.textContent = '';
+                document.getElementById('start-single').disabled = false;
+                document.getElementById('start-duel').disabled = false;
+            } catch {
+                status.textContent = 'Не удалось загрузить список слов. Проверьте подключение и повторите.';
+                retry.hidden = false;
+            } finally { bankLoading = false; }
+        }
+
         const ALPHABET = 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЭЮЯ';
 
         function rectsIntersect(a, b) {
@@ -280,7 +377,10 @@
             const w1 = customWords[0].toUpperCase();
             const w2 = customWords[1].toUpperCase();
 
-            if (playerCount === 1 && w1) return [w1, w1];
+            if (playerCount === 1) {
+                const word = w1 || pickWord(WORDS);
+                return [word, word]; // Вторая запись нужна только внутренней структуре игры.
+            }
             if (playerCount === 2) {
                 const error = validateWordPair(w1, w2, playerCount);
                 if (error) throw new Error(error);
@@ -463,11 +563,13 @@
         }
 
         document.addEventListener('keydown', (e) => {
+            if (screen !== 'playing' || settingsOpen || e.target?.matches?.('input, textarea, select, button, a')) return;
             keys[e.code] = true;
             if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
-            if (e.code === 'KeyR') createLevel();
+            if (e.code === 'KeyR' && !e.repeat) createLevel();
         });
         document.addEventListener('keyup', (e) => { keys[e.code] = false; });
+        window.addEventListener('blur', () => { keys = {}; });
 
         function movePlayer(p, dx, dy) {
             p.x += dx;
@@ -1088,6 +1190,9 @@
         }
 
         function openSettings() {
+            if (screen !== 'playing') return;
+            settingsOpen = true;
+            keys = {};
             document.getElementById('word1-input').value = customWords[0];
             document.getElementById('word2-input').value = customWords[1];
             document.getElementById('hide-missing-toggle').checked = hideMissing;
@@ -1099,7 +1204,10 @@
         }
 
         function closeSettings() {
+            settingsOpen = false;
+            keys = {};
             document.getElementById('settings-modal').style.display = 'none';
+            document.activeElement?.blur?.();
         }
 
         function saveSettings() {
@@ -1118,13 +1226,53 @@
             createLevel();
         }
 
+        function showMainMenu() {
+            document.getElementById('menu-settings').hidden = true;
+            document.getElementById('main-menu').hidden = false;
+        }
+
+        function showMenuSettings() {
+            document.getElementById('main-menu').hidden = true;
+            document.getElementById('menu-settings').hidden = false;
+        }
+
+        function returnToMenu() {
+            screen = 'menu';
+            closeSettings();
+            keys = {};
+            document.getElementById('hud').hidden = true;
+            document.getElementById('settings-btn').hidden = true;
+            document.getElementById('game-menu-btn').hidden = true;
+            document.getElementById('msg').style.display = 'none';
+            showMainMenu();
+            document.getElementById('start-menu').hidden = false;
+        }
+
+        function startGame(count) {
+            if (!bankReady || ![1, 2].includes(count)) return;
+            playerCount = count;
+            // После одиночной тренировки введённые слова могут не подходить для дуэли.
+            // Если пары нет, начинаем новый раунд со случайными словами.
+            if (validateWordPair(customWords[0], customWords[1], playerCount)) customWords = ['', ''];
+            keys = {};
+            screen = 'playing';
+            document.getElementById('start-menu').hidden = true;
+            document.getElementById('hud').hidden = false;
+            document.getElementById('settings-btn').hidden = false;
+            document.getElementById('game-menu-btn').hidden = false;
+            document.activeElement?.blur?.();
+            createLevel();
+        }
+
         function loop(now) {
-            update(now);
-            draw();
+            if (screen === 'playing') {
+                if (!settingsOpen) update(now);
+                draw();
+            }
             requestAnimationFrame(loop);
         }
 
-        createLevel();
+        loadWordBank();
         requestAnimationFrame(loop);
     </script>
 </body>

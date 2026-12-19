@@ -2,7 +2,7 @@
 const D=window.SITE_DATA, main=document.querySelector("#main"), navigation=document.querySelector("#navigation");
 const E=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const enc=encodeURIComponent, href=(...a)=>"#/"+a.map(enc).join("/"), link=(label,...a)=>'<a href="'+href(...a)+'">'+E(label)+'</a>';
-const nav=[["ОГЭ","exam","oge"],["ЕГЭ","exam","ege"],["ВПР","exam","vpr"],["Школьный курс","school"],["Справочник","library"],["Игры","games"],["Учителям","teachers"],["Мои продукты","products"],["Об авторе","about"],["Войти","account"]];
+const nav=[["ОГЭ","exam","oge"],["ЕГЭ","exam","ege"],["ВПР","exam","vpr"],["Школьный курс","school"],["Тренажёры","trainers"],["Игры","games"],["Учителям","teachers"],["Мои продукты","products"],["Об авторе","about"],["Войти","account"]];
 let quiz=null;
 const brand=D.site.author||D.site.title; document.querySelector("#brand-name").textContent=brand;document.title=brand+" — русский язык";
 function title(t,desc=""){return '<h1>'+E(t)+'</h1>'+(desc?'<p class="lead">'+E(desc)+'</p>':"")}
@@ -22,13 +22,23 @@ function render(){
   navigation.innerHTML=nav.map(([l,...path])=>'<a href="'+href(...path)+'"'+(path.every((x,i)=>x===p[i])?' aria-current="page"':'')+'>'+E(l)+'</a>').join("");
   navigation.classList.remove("open");document.querySelector("#menu-button").setAttribute("aria-expanded","false");
   if(page!=="practice")quiz=null;
-  if(!page){main.innerHTML=title(brand===D.site.title?D.site.title:brand,D.site.subtitle)+
-    '<section class="section" style="margin-top:22px"><h2>Подготовка к экзаменам и ВПР</h2><div class="exam-grid">'+Object.entries(D.exams).map(([k,x])=>'<a class="exam-card" href="'+href("exam",k)+'"><small>'+E(x.caption)+'</small><strong>'+E(x.title)+'</strong><span class="arrow" aria-hidden="true">→</span></a>').join("")+'</div></section>'+
-    section("Учебные материалы",grid([card("Школьный курс","Материалы по классам",href("school")),card("Тренажёры","Практика с объяснением каждого ответа",href("trainers")),card("Справочник","Правила, алгоритмы и примеры",href("library")),card("Игры","Учебные игры по русскому языку",href("games"))],"four"))+
-    section("Авторские разработки",grid([card("Мои продукты","Курсы, пособия и интерактивные продукты",href("products")),card("Учителям","Методические материалы и разработки",href("teachers")),card("Об авторе","Информация о преподавателе",href("about"))],"three"))+
-    section("Личный кабинет",'<div class="panel"><h3>Учитесь без регистрации</h3><p class="muted">В дальнейшем личный кабинет позволит сохранять результаты. Сейчас задания доступны всем без сохранения истории.</p>'+btn("Подробнее",href("account"),true)+'</div>');
+  if(!page){
+    const tiles=[
+      ["ОГЭ",href("exam","oge")],
+      ["ЕГЭ",href("exam","ege")],
+      ["ВПР",href("exam","vpr")],
+      ["Игры",href("games")],
+      ["Школьный курс",href("school")],
+      ["Тренажёры",href("trainers")],
+      ["Мои продукты",href("products")],
+      ["Учителям",href("teachers")],
+      ["Об авторе",href("about")],
+      ["Личный кабинет",href("account")]
+    ];
+    main.innerHTML='<nav class="home-grid" aria-label="Разделы сайта">'+tiles.map(([label,path])=>'<a class="home-tile" href="'+path+'"><span>'+E(label)+'</span><span class="home-arrow" aria-hidden="true">→</span></a>').join("")+'</nav>';
   }else if(page==="exam"&&D.exams[a]){renderExam(a,b,c,d,e)}
-  else if(page==="library"||page==="trainers"){renderLibrary(page)}
+  else if(page==="trainers"){renderTrainers()}
+  else if(page==="library"){location.replace(href("trainers"));return}
   else if(page==="games"){main.innerHTML=crumbs([["Игры",null]])+title("Игры","Учебные игры по русскому языку.")+grid([card("Бульдозер-словесник","Одиночная тренировка и дуэль: составь слово или вставь букву. Управление клавиатурой.","games/buldozer/index.html?v=5"),card("Шутер: Спряжения","Определи спряжение глаголов и причастий: избегай чужих слов, собирай свои. Клавиатура и мышь.","games/shooter/index.html?v=1"),card("Comma Wars! — Дуэль запятыми","Расставляй запятые, отправляй войска и сражайся с другом или ботом.","games/comma-wars/index.html?v=1")])}
   else if(page==="school"){const grades=[5,6,7,8,9,10,11];main.innerHTML=crumbs([["Школьный курс",a?href("school"):null],...(a?[[a+" класс",null]]:[])])+title(a?a+" класс":"Школьный курс",a?"Выберите учебную тему.":"Выберите класс.")+(a?listTopics(D.topics.filter(t=>t.grades.includes(Number(a)))):grid(grades.map(g=>card(g+" класс","Теория и практика",href("school",g))),"three"))}
   else if(page==="topic"&&topic(a)){renderTopic(topic(a),b)}
@@ -64,15 +74,15 @@ function renderExam(id,b,c,d,e){
   else{const materials=D.materials.filter(m=>m.audience==="students"&&m.exam===id&&m.category===mode);body=materials.length?materials.map(m=>'<article class="panel content"><h2>'+E(m.title)+'</h2><p class="prewrap">'+E(m.body)+'</p></article>').join(""):empty("Авторские материалы для этого раздела пока не опубликованы.")}
   main.innerHTML=crumbs([...cr,[pageTitle,null]])+title(pageTitle)+body;
 }
-function renderLibrary(page){let isTrainer=page==="trainers";main.innerHTML=crumbs([[isTrainer?"Тренажёры":"Справочник",null]])+title(isTrainer?"Тренажёры":"Справочник",isTrainer?"Выберите тему для практики с объяснениями.":"Единая база правил и учебных тем.")+'<div class="panel"><label class="field">Найти тему<input id="search" placeholder="Например, приставки" type="search"></label><label class="field">Раздел<select id="domain"><option value="">Все разделы</option>'+D.domains.map(x=>'<option>'+E(x)+'</option>').join("")+'</select></label></div><div id="library-list" class="section"></div>';
+function renderTrainers(){main.innerHTML=crumbs([["Тренажёры",null]])+title("Тренажёры","Выберите тему для практики с объяснениями.")+'<div class="panel"><label class="field">Найти тему<input id="search" placeholder="Например, приставки" type="search"></label><label class="field">Раздел<select id="domain"><option value="">Все разделы</option>'+D.domains.map(x=>'<option>'+E(x)+'</option>').join("")+'</select></label></div><div id="library-list" class="section"></div>';
   const search=document.querySelector("#search"),domain=document.querySelector("#domain"),out=document.querySelector("#library-list");
-  const update=()=>{const q=search.value.toLocaleLowerCase("ru").trim();let items=D.topics.filter(t=>(!domain.value||t.domain===domain.value)&&([t.title,t.domain,t.intro].join(" ").toLocaleLowerCase("ru").includes(q)));out.innerHTML=items.length?'<div class="topic-list">'+items.map(t=>'<a href="'+(isTrainer?href("practice",t.id,"learning"):href("topic",t.id))+'"><span><strong>'+E(t.title)+'</strong><br><span class="small muted">'+E(t.domain)+'</span></span><span aria-hidden="true">→</span></a>').join("")+'</div>':empty("Подходящих тем пока нет.")};
+  const update=()=>{const q=search.value.toLocaleLowerCase("ru").trim();let items=D.topics.filter(t=>(!domain.value||t.domain===domain.value)&&([t.title,t.domain,t.intro].join(" ").toLocaleLowerCase("ru").includes(q)));out.innerHTML=items.length?'<div class="topic-list">'+items.map(t=>'<a href="'+href("practice",t.id,"learning")+'"><span><strong>'+E(t.title)+'</strong><br><span class="small muted">'+E(t.domain)+'</span></span><span aria-hidden="true">→</span></a>').join("")+'</div>':empty("Подходящих тем пока нет.")};
   search.addEventListener("input",update);domain.addEventListener("change",update);update();
 }
 function renderTopic(t,tab){tab=["theory","examples","practice"].includes(tab)?tab:"theory";
   const tabs=[["theory","Теория"],["examples","Разбор"],["practice","Практика"]];
   let body=tab==="theory"?'<div class="panel content"><h2>Правило</h2><p class="prewrap">'+E(t.theory)+'</p><h2>Алгоритм</h2><p class="prewrap">'+E(t.algorithm)+'</p></div>':tab==="examples"?'<div class="panel content"><h2>Примеры</h2><p class="prewrap">'+E(t.examples)+'</p><h2>Типичные ошибки</h2><p class="prewrap">'+E(t.errors)+'</p></div>':'<div class="panel"><p>Доступно заданий: '+D.tasks.filter(x=>x.topicId===t.id).length+'</p><div class="row">'+btn("Начать тренировку",href("practice",t.id,"learning"))+btn("Проверка в конце",href("practice",t.id,"test"),true)+'</div></div>';
-  main.innerHTML=crumbs([["Справочник",href("library")],[t.title,null]])+title(t.title,t.intro)+'<div class="tabs" aria-label="Учебный модуль">'+tabs.map(([k,l])=>'<a class="'+(k===tab?'active':'')+'" href="'+href("topic",t.id,k)+'">'+l+'</a>').join("")+'</div>'+body;
+  main.innerHTML=crumbs([["Школьный курс",href("school")],[t.title,null]])+title(t.title,t.intro)+'<div class="tabs" aria-label="Учебный модуль">'+tabs.map(([k,l])=>'<a class="'+(k===tab?'active':'')+'" href="'+href("topic",t.id,k)+'">'+l+'</a>').join("")+'</div>'+body;
 }
 function chooseTasks(key){if(key.startsWith("exam-")){const [,ex,grade]=key.split("-");const ids=new Set(examTopics(ex,grade).map(x=>x.id));return D.tasks.filter(t=>ids.has(t.topicId))}return D.tasks.filter(x=>x.topicId===key)}
 function normalize(x){return String(x??"").toLocaleLowerCase("ru").trim().replace(/\s+/g," ")}

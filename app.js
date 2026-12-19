@@ -2,7 +2,7 @@
 const D=window.SITE_DATA, main=document.querySelector("#main"), navigation=document.querySelector("#navigation");
 const E=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const enc=encodeURIComponent, href=(...a)=>"#/"+a.map(enc).join("/"), link=(label,...a)=>'<a href="'+href(...a)+'">'+E(label)+'</a>';
-const nav=[["ОГЭ","exam","oge"],["ЕГЭ","exam","ege"],["ВПР","exam","vpr"],["Школьный курс","school"],["Тренажёры","trainers"],["Игры","games"],["Учителям","teachers"],["Мои продукты","products"],["Об авторе","about"],["Войти","account"]];
+const nav=[["ОГЭ","exam","oge"],["ЕГЭ","exam","ege"],["ВПР","exam","vpr"],["Школьный курс","school"],["Игры","games"],["Об авторе","about"]];
 let quiz=null;
 const brand=D.site.author||D.site.title; document.querySelector("#brand-name").textContent=brand;document.title=brand+" — русский язык";
 function title(t,desc=""){return '<h1>'+E(t)+'</h1>'+(desc?'<p class="lead">'+E(desc)+'</p>':"")}
@@ -22,6 +22,8 @@ function render(){
   navigation.innerHTML=nav.map(([l,...path])=>'<a href="'+href(...path)+'"'+(path.every((x,i)=>x===p[i])?' aria-current="page"':'')+'>'+E(l)+'</a>').join("");
   navigation.classList.remove("open");document.querySelector("#menu-button").setAttribute("aria-expanded","false");
   if(page!=="practice")quiz=null;
+  // These sections are temporarily unpublished; keep their content and renderers for later.
+  if(["trainers","library","products","teachers","account"].includes(page)){location.replace(href());return}
   if(!page){
     const tiles=[
       ["ОГЭ",href("exam","oge")],
@@ -29,16 +31,11 @@ function render(){
       ["ВПР",href("exam","vpr")],
       ["Игры",href("games")],
       ["Школьный курс",href("school")],
-      ["Тренажёры",href("trainers")],
-      ["Мои продукты",href("products")],
-      ["Учителям",href("teachers")],
-      ["Об авторе",href("about")],
-      ["Личный кабинет",href("account")]
+      ["Об авторе",href("about")]
     ];
     main.innerHTML='<nav class="home-grid" aria-label="Разделы сайта">'+tiles.map(([label,path])=>'<a class="home-tile" href="'+path+'"><span>'+E(label)+'</span><span class="home-arrow" aria-hidden="true">→</span></a>').join("")+'</nav>';
   }else if(page==="exam"&&D.exams[a]){renderExam(a,b,c,d,e)}
   else if(page==="trainers"){renderTrainers()}
-  else if(page==="library"){location.replace(href("trainers"));return}
   else if(page==="games"){main.innerHTML=crumbs([["Игры",null]])+title("Игры","Учебные игры по русскому языку.")+grid([card("Бульдозер-словесник","Одиночная тренировка и дуэль: составь слово или вставь букву. Управление клавиатурой.","games/buldozer/index.html?v=5"),card("Шутер: Спряжения","Определи спряжение глаголов и причастий: избегай чужих слов, собирай свои. Клавиатура и мышь.","games/shooter/index.html?v=1"),card("Comma Wars! — Дуэль запятыми","Расставляй запятые, отправляй войска и сражайся с другом или ботом.","games/comma-wars/index.html?v=1")])}
   else if(page==="school"){const grades=[5,6,7,8,9,10,11];main.innerHTML=crumbs([["Школьный курс",a?href("school"):null],...(a?[[a+" класс",null]]:[])])+title(a?a+" класс":"Школьный курс",a?"Выберите учебную тему.":"Выберите класс.")+(a?listTopics(D.topics.filter(t=>t.grades.includes(Number(a)))):grid(grades.map(g=>card(g+" класс","Теория и практика",href("school",g))),"three"))}
   else if(page==="topic"&&topic(a)){renderTopic(topic(a),b)}
@@ -90,11 +87,15 @@ function correct(task,value){if(task.type==="multi"){return Array.isArray(value)
 function answerText(t){if(t.type==="single"||t.type==="multi"){return (Array.isArray(t.answer)?t.answer:[t.answer]).map(x=>t.options[Number(x)-1]).join("; ")}return Array.isArray(t.answer)?t.answer.join(", "):t.answer}
 function userAnswerText(t,v){if(t.type==="single"||t.type==="multi"){return (Array.isArray(v)?v:[v]).map(x=>t.options[Number(x)-1]).join("; ")}return Array.isArray(v)?v.join(", "):v}
 function renderPractice(key,mode,extra){
-  mode=mode==="test"?"test":"learning"; if(!key){main.innerHTML=title("Тренажёр")+btn("Выбрать тему",href("trainers"));return}
-  const pool=chooseTasks(key).filter(x=>["single","multi","input","gaps"].includes(x.type)); if(!pool.length){main.innerHTML=crumbs([["Тренажёры",href("trainers")]])+title("Практика")+empty("В этом разделе пока нет автоматически проверяемых заданий.")+btn("К тренажёрам",href("trainers"));return}
+  mode=mode==="test"?"test":"learning"; if(!key){main.innerHTML=title("Практика")+btn("Выбрать тему",href("school"));return}
+  const [,exam,grade]=key.split("-");
+  const examPractice=key.startsWith("exam-")&&D.exams[exam];
+  const returnPath=examPractice?href(...context(exam,grade),"variants"):topic(key)?href("topic",key,"practice"):href("school");
+  const parentCrumb=examPractice?[D.exams[exam].title,href(...context(exam,grade))]:["Школьный курс",href("school")];
+  const pool=chooseTasks(key).filter(x=>["single","multi","input","gaps"].includes(x.type)); if(!pool.length){main.innerHTML=crumbs([parentCrumb])+title("Практика")+empty("В этом разделе пока нет автоматически проверяемых заданий.")+btn("Назад",returnPath);return}
   if(!quiz||quiz.key!==key||quiz.mode!==mode){quiz={key,mode,pool,i:0,answers:[],checked:false}}
-  const q=quiz,titleText=topic(key)?.title||"Тренировочная подборка",back=topic(key)?href("topic",key,"practice"):href("trainers");
-  const header=crumbs([["Тренажёры",href("trainers")],[titleText,null]])+title(titleText,mode==="test"?"Проверка в конце · без сохранения результата":"Тренировка с объяснениями");
+  const q=quiz,titleText=topic(key)?.title||"Тренировочная подборка",back=returnPath;
+  const header=crumbs([parentCrumb,[titleText,null]])+title(titleText,mode==="test"?"Проверка в конце · без сохранения результата":"Тренировка с объяснениями");
   if(q.i>=pool.length){
     const good=q.answers.filter(x=>x.ok).length;main.innerHTML=header+'<div class="panel"><h2>Результат: '+good+' из '+pool.length+'</h2><p>Правильных ответов: '+Math.round(good/pool.length*100)+'%. Результат не сохраняется после выхода.</p><div class="row"><button id="restart" class="btn">Пройти заново</button>'+btn("Назад",back,true)+'</div></div>'+section("Разбор ответов",q.answers.map((x,i)=>'<div class="panel compact"><h3>'+(i+1)+'. '+E(x.task.prompt)+'</h3><p><strong>'+(x.ok?"Верно":"Неверно")+'</strong> · Ваш ответ: '+E(userAnswerText(x.task,x.value))+'</p><p>Правильный ответ: '+E(answerText(x.task))+'</p><p class="prewrap">'+E(x.task.explanation)+'</p>'+link("Повторить правило","topic",x.task.topicId)+'</div>').join('<div style="height:10px"></div>'));
     document.querySelector("#restart").onclick=()=>{quiz=null;renderPractice(key,mode);window.scrollTo(0,0)};return;

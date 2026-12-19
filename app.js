@@ -29,7 +29,7 @@ function render(){
     section("Личный кабинет",'<div class="panel"><h3>Учитесь без регистрации</h3><p class="muted">В дальнейшем личный кабинет позволит сохранять результаты. Сейчас задания доступны всем без сохранения истории.</p>'+btn("Подробнее",href("account"),true)+'</div>');
   }else if(page==="exam"&&D.exams[a]){renderExam(a,b,c,d,e)}
   else if(page==="library"||page==="trainers"){renderLibrary(page)}
-  else if(page==="games"){main.innerHTML=crumbs([["Игры",null]])+title("Игры","Учебные игры по русскому языку.")+grid([card("Бульдозер-словесник","Одиночная тренировка и дуэль: составь слово или вставь букву. Управление клавиатурой.","games/buldozer/index.html?v=5"),card("Шутер: Спряжения","Определи спряжение глаголов и причастий: избегай чужих слов, собирай свои. Клавиатура и мышь.","games/shooter/index.html?v=1")])}
+  else if(page==="games"){main.innerHTML=crumbs([["Игры",null]])+title("Игры","Учебные игры по русскому языку.")+grid([card("Бульдозер-словесник","Одиночная тренировка и дуэль: составь слово или вставь букву. Управление клавиатурой.","games/buldozer/index.html?v=5"),card("Шутер: Спряжения","Определи спряжение глаголов и причастий: избегай чужих слов, собирай свои. Клавиатура и мышь.","games/shooter/index.html?v=1"),card("Comma Wars! — Дуэль запятыми","Расставляй запятые, отправляй войска и сражайся с другом или ботом.","games/comma-wars/index.html?v=1")])}
   else if(page==="school"){const grades=[5,6,7,8,9,10,11];main.innerHTML=crumbs([["Школьный курс",a?href("school"):null],...(a?[[a+" класс",null]]:[])])+title(a?a+" класс":"Школьный курс",a?"Выберите учебную тему.":"Выберите класс.")+(a?listTopics(D.topics.filter(t=>t.grades.includes(Number(a)))):grid(grades.map(g=>card(g+" класс","Теория и практика",href("school",g))),"three"))}
   else if(page==="topic"&&topic(a)){renderTopic(topic(a),b)}
   else if(page==="practice"){renderPractice(a,b,c)}
@@ -103,3 +103,4 @@ function renderAccount(){main.innerHTML=crumbs([["Личный кабинет",n
 document.querySelector("#menu-button").addEventListener("click",()=>{const open=navigation.classList.toggle("open");document.querySelector("#menu-button").setAttribute("aria-expanded",String(open))});
 document.querySelector(".skip").addEventListener("click",event=>{event.preventDefault();main.focus();main.scrollIntoView()});
 window.addEventListener("hashchange",render);render();
+

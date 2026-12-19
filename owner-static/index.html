@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://a6621c1622da5b0289383b7fe049d389.supa.tatnet.cloud https://ainurhadeev-ops.github.io https://raw.githubusercontent.com; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Кабинет автора — Русский язык</title>
 <link rel="stylesheet" href="style.css?v=insertbanks1"><link rel="stylesheet" href="dashboard.css">
-<script defer src="content.js"></script><script type="module" src="auth-app.js?v=insertbanks1"></script>
+<script defer src="content.js"></script><script type="module" src="auth-app.js?v=commabanks1"></script>
 </head><body><div id="app"><main class="shell main"><p>Загрузка кабинета…</p><noscript>Для входа нужен JavaScript.</noscript></main></div>
 <template id="dashboard-template">
   <a class="skip" href="#overview">Перейти к содержанию</a>
@@ -24,6 +24,7 @@
         <a href="#exams">Экзамены</a>
         <a href="#game-words">Игры: список слов</a>
         <a href="#insert-banks">Игры: банки пропусков</a>
+        <a href="#sentence-banks">Игры: банки предложений</a>
         <a href="#quality">Контроль наполнения</a>
         <a href="#analytics">Статистика учеников</a>
         <a href="#publication">Публикация</a>
@@ -50,6 +51,7 @@
           <a href="#editor?tab=site" class="dash-action"><strong>Профиль автора</strong><small>Имя и описание ресурса</small></a>
           <a href="#game-words" class="dash-action"><strong>Игры: список слов</strong><small>Составь слово — Бульдозер</small></a>
           <a href="#insert-banks" class="dash-action"><strong>Игры: банки пропусков</strong><small>Вставь букву — Бульдозер</small></a>
+          <a href="#sentence-banks" class="dash-action"><strong>Игры: банки предложений</strong><small>Comma Wars!</small></a>
         </div>
       </section>
       <section id="bank" class="dash-section" aria-labelledby="bank-heading">
@@ -171,6 +173,43 @@
         </div>
       </div>
       <p id="ib-validation" class="small danger" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+</template>
+<template id="sentence-banks-template">
+  <header class="header"><div class="shell header-inner">
+    <a class="brand" href="#overview"><span class="brand-mark">Аа</span><strong>Русский язык</strong></a>
+    <div class="row"><a href="#overview">Дэшборд автора</a><a href="#game-words">Бульдозер: слова</a><button type="button" class="btn quiet" data-logout>Выйти</button></div>
+  </div></header>
+  <main class="shell main">
+    <div class="gw-heading"><div><h1>Банки предложений · Comma Wars!</h1><p class="lead">Одна строка — одно задание. Запятые в исходном тексте служат ключом для проверки.</p></div><a class="btn secondary" href="https://ainurhadeev-ops.github.io/russian-language/games/comma-wars/index.html?v=1" target="_blank" rel="noopener noreferrer">Открыть игру ↗</a></div>
+    <div class="panel gw-publication">
+      <div class="row"><button id="sb-export" type="button" class="btn" disabled>Выгрузить sentence-banks.json</button><button id="sb-reload" type="button" class="btn secondary">Загрузить из GitHub</button></div>
+      <p class="small muted" style="margin-top:12px">Выгрузите файл и передайте его ChatGPT для публикации. До этого игра использует прежние банки.</p>
+      <p id="sb-source" role="status" class="small muted">Загрузка…</p>
+      <label class="field">Загрузить сохранённый файл <input id="sb-import" type="file" accept=".json,application/json" disabled></label>
+      <p id="sb-feedback" role="status" class="small muted"></p>
+    </div>
+    <section class="panel section">
+      <div class="gw-heading"><h2>Редактор банков</h2><button id="sb-new" class="btn secondary" type="button" disabled>+ Новый банк</button></div>
+      <label class="field">Выбрать банк<select id="sb-select" disabled></select></label>
+      <div id="sb-form" hidden>
+        <div class="ib-layout">
+          <div>
+            <label class="field">Название банка<input id="sb-title" type="text" maxlength="100"></label>
+            <label class="field">Предложения<textarea id="sb-sentences" rows="16" maxlength="4004000" placeholder="Когда наступила весна, птицы вернулись.&#10;Солнце светило, но ветер был холодным."></textarea></label>
+            <p class="small muted">Введите предложения с правильной пунктуацией, каждое с новой строки. Можно вставить целый список из TXT. В игре запятые скрываются. Максимум 1000 символов в задании.</p>
+            <button type="button" class="btn quiet danger" id="sb-delete">Удалить банк</button>
+          </div>
+          <div>
+            <h3>Предпросмотр заданий</h3>
+            <p class="small muted" id="sb-summary"></p>
+            <div class="ib-preview" id="sb-preview"></div>
+            <p class="small muted">В предпросмотре показаны текст без запятых и число правильных позиций. Все банки доступны обоим режимам.</p>
+          </div>
+        </div>
+      </div>
+      <p id="sb-validation" class="small danger" role="status" aria-live="polite"></p>
     </section>
   </main>
 </template>

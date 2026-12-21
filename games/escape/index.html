@@ -442,7 +442,7 @@
 </head>
 <body>
 <canvas id="canvas"></canvas>
-<audio id="musicAudio" preload="none" loop playsinline hidden></audio>
+<audio id="musicAudio" preload="auto" loop playsinline webkit-playsinline hidden></audio>
 
 <header id="gameChrome" aria-label="Управление игрой">
   <div class="chrome-row">
@@ -535,7 +535,7 @@ function syncSoundButton() {
 }
 syncSoundButton();
 
-// Общий аудиоконтекст с раздельной громкостью эффектов и фоновой музыки.
+// Аудиоконтекст только для коротких звуковых эффектов.
 function resumeAudioContext() {
   if (!AudioContextClass) return;
   try {
@@ -604,37 +604,28 @@ const musicBtn = document.getElementById('musicBtn');
 const MUSIC_VOLUME = 0.12;
 const musicAvailable = typeof musicAudio.play === 'function';
 let musicEnabled = musicAvailable;
-let musicSource = null;
-let musicGain = null;
 let musicLoaded = false;
+let musicStatus = 'idle';
+let musicRequest = 0;
 
 function syncMusicButton() {
-  musicBtn.setAttribute('aria-pressed', String(musicEnabled));
-  musicBtn.title = musicEnabled ? 'Выключить музыку' : 'Включить музыку';
+  const retry=musicStatus==='blocked'||musicStatus==='error';
+  musicBtn.setAttribute('aria-pressed', String(musicEnabled&&!retry));
+  musicBtn.title = musicEnabled ? (retry?'Нажми, чтобы запустить музыку':'Выключить музыку') : 'Включить музыку';
   musicBtn.disabled = !musicAvailable;
   if (!musicAvailable) musicBtn.title = 'Музыка недоступна в этом браузере';
 }
 syncMusicButton();
 
-function prepareMusicOutput() {
-  // Web Audio регулирует громкость и на мобильных браузерах, где volume
-  // у HTMLAudioElement может не действовать.
-  resumeAudioContext();
-  if (!musicSource && audioContext && typeof audioContext.createMediaElementSource === 'function') {
-    try {
-      const gain = audioContext.createGain();
-      gain.gain.value = MUSIC_VOLUME;
-      musicSource = audioContext.createMediaElementSource(musicAudio);
-      musicGain = gain;
-      musicSource.connect(musicGain);
-      musicGain.connect(audioContext.destination);
-    } catch (_) { /* Резервный вариант — обычный аудиоэлемент. */ }
-  }
-  try { musicAudio.volume = musicGain ? 1 : MUSIC_VOLUME; } catch (_) {}
+function musicMayPlay() {
+  return musicAvailable&&musicEnabled&&!document.hidden&&(gameState==='ready'||gameState==='playing');
 }
 
 function pauseMusic() {
-  if (musicAvailable) { try { musicAudio.pause(); } catch (_) {} }
+  musicRequest++;
+  musicStatus=musicEnabled?'paused':'muted';
+  if(musicAvailable){try{musicAudio.pause()}catch(_){}}
+  syncMusicButton();
 }
 
 function resetMusic() {
@@ -643,36 +634,66 @@ function resetMusic() {
   }
 }
 
-function startMusic() {
-  if (!musicEnabled || !musicAvailable || gameState !== 'playing' || document.hidden) return;
+function startMusic(force = false) {
+  if(!musicMayPlay())return;
+  if(!force&&(!musicAudio.paused||musicStatus==='loading'||musicStatus==='error'))return;
+  const request=++musicRequest;
+  const failed=error=>{
+    if(request!==musicRequest)return;
+    musicStatus=error?.name==='NotAllowedError'?'blocked':'error';
+    syncMusicButton();
+  };
   try {
     if (!musicLoaded) {
       musicAudio.src = 'music.mp3';
       musicLoaded = true;
       musicAudio.loop = true;
     }
-    prepareMusicOutput();
-    if (musicAudio.paused) {
-      // Не ждём промиса перед play(): первый вызов должен быть в обработчике
-      // действия пользователя для политики автозапуска на смартфонах.
-      const result = musicAudio.play();
-      if (result?.catch) result.catch(() => {});
+    // Нативный MP3, без перенаправления в AudioContext: устойчивее в Safari
+    // и встроенных мобильных браузерах, даже когда Web Audio заблокирован.
+    try { musicAudio.volume=MUSIC_VOLUME; } catch (_) {}
+    musicAudio.muted=false;
+    if(force&&musicAudio.error&&typeof musicAudio.load==='function')musicAudio.load();
+    musicStatus='loading';syncMusicButton();
+    // Вызываем play прямо в том же обработчике пользовательского касания.
+    const result=musicAudio.play();
+    if(result?.then){
+      result.then(()=>{
+        if(request===musicRequest&&musicMayPlay()){
+          musicStatus='playing';syncMusicButton();
+        }
+      },failed);
+    }else{
+      musicStatus='playing';syncMusicButton();
     }
-  } catch (_) { /* Неудачный запуск музыки не останавливает игру. */ }
+  }catch(error){failed(error)}
 }
 
 function unlockGameAudio() {
+  if(musicEnabled&&(musicAudio.paused||musicStatus==='blocked'))startMusic(true);
   unlockSound();
-  if (musicEnabled && (musicAudio.paused || audioContext?.state !== 'running')) startMusic();
 }
 
 musicBtn.addEventListener('click', () => {
   if (!musicAvailable) return;
+  if(musicEnabled&&(musicStatus==='blocked'||musicStatus==='error')){
+    startMusic(true);return;
+  }
   musicEnabled = !musicEnabled;
   syncMusicButton();
-  if (musicEnabled) startMusic();
+  if (musicEnabled) startMusic(true);
   else pauseMusic();
 });
+
+// Некоторые мобильные браузеры дают разрешение только на touchend/pointerup.
+// Повторяем попытку на жесте, а не в таймере, не мешая кнопке выключения.
+function retryMusicOnGesture(e) {
+  if(!musicMayPlay()||e.repeat||e.target?.closest?.('button,a'))return;
+  if(musicStatus==='blocked'||(musicAudio.paused&&musicStatus!=='loading'&&musicStatus!=='error'))startMusic(true);
+}
+document.addEventListener('touchend',retryMusicOnGesture,{capture:true,passive:true});
+document.addEventListener('pointerup',retryMusicOnGesture,true);
+document.addEventListener('keydown',retryMusicOnGesture,true);
 
 let dpr = Math.min(window.devicePixelRatio || 1, 2);
 let W = 0, H = 0;
@@ -1121,17 +1142,17 @@ function catchPlayer() {
 }
 
 respawnBtn.addEventListener('click', () => {
-  unlockSound();
   startLevel(currentLevel, false);
-  startMusic();
+  startMusic(true);
+  unlockSound();
 });
 
 winBtn.addEventListener('click', () => {
-  unlockSound();
   currentLevel = 1;
   startLevel(1, true);
   resetMusic();
-  startMusic();
+  startMusic(true);
+  unlockSound();
 });
 
 // ===== Ввод =====
@@ -1924,10 +1945,12 @@ function loop(now) {
 startLevel(1,true);
 gameState='ready';
 clearTimeout(bannerTimeout);levelBanner.classList.remove('visible');
+// Начинаем загружать и пробуем проиграть трек уже на стартовом экране.
+startMusic();
 document.getElementById('startBtn').addEventListener('click',()=>{
-  unlockSound();
   startScreen.hidden=true;gameState='playing';resetClock();
-  startMusic();
+  startMusic(true);
+  unlockSound();
   showBanner('Уровень '+currentLevel,theme.name+' — '+theme.desc);
 });
 requestAnimationFrame(loop);
@@ -1944,7 +1967,7 @@ const fullscreenActive=()=>!!(document.fullscreenElement||document.webkitFullscr
 let stateBeforeNotice=null;
 function showFullscreenNotice(message){
   stateBeforeNotice=gameState;
-  if(gameState==='playing'){gameState='paused';pauseMusic();}
+  if(gameState==='playing'||gameState==='ready'){gameState='paused';pauseMusic();}
   clearInput();resetClock();fsMessage.textContent=message;fullscreenNotice.hidden=false;
   document.getElementById('fsClose').focus();
 }
@@ -1955,8 +1978,8 @@ function fullscreenFallback(){
     : 'В этом браузере полный экран недоступен. Игра продолжит работать в обычном режиме.');
 }
 document.getElementById('fsClose').addEventListener('click',()=>{
-  fullscreenNotice.hidden=true;if(stateBeforeNotice==='playing')gameState='playing';
-  stateBeforeNotice=null;resetClock();startMusic();fsBtn.focus();
+  fullscreenNotice.hidden=true;if(stateBeforeNotice==='playing'||stateBeforeNotice==='ready')gameState=stateBeforeNotice;
+  stateBeforeNotice=null;resetClock();startMusic(true);fsBtn.focus();
 });
 function syncFullscreen(){
   const active=fullscreenActive();

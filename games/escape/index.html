@@ -481,7 +481,7 @@
 <div id="startScreen" class="game-overlay">
   <section class="game-dialog">
     <h1>5 Levels Escape</h1>
-    <p>Собери пять ключей, найди дверь и пройди пять уровней. Управление — джойстик в нижней части экрана или WASD / стрелки.</p>
+    <p>Собери пять ключей, найди дверь и пройди пять уровней. В светящемся укрытии можно передохнуть: враги потеряют тебя из виду. Управление — джойстик в нижней части экрана или WASD / стрелки.</p>
     <button id="startBtn" type="button">Играть</button>
   </section>
 </div>
@@ -699,6 +699,8 @@ const WORLD_H = 40;
 const PORTAL_RADIUS = 22;
 const KEY_RADIUS = 12;
 const CATCH_DIST = 28;
+const SAFE_RADIUS = 54;
+const ENEMY_RADIUS = 15;
 
 // ===== Стили уровней =====
 const LEVEL_THEMES = [
@@ -781,6 +783,7 @@ let doorVisible = false;
 let keys = [];
 let enemies = [];
 let portals = [];
+let safeZone = null;
 
 const player = {
   x: 20 * TILE + TILE / 2,
@@ -831,6 +834,34 @@ function generateMap(density) {
     if (map[20][x] !== 0) map[20][x] = 0;
   for (let y = 2; y < WORLD_H - 2; y++)
     if (map[y][20] !== 0) map[y][20] = 0;
+
+  // Одно укрытие на случайном рукаве прохода. Кольцо свободных клеток
+  // вокруг него позволяет врагам обходить зону, не перекрывая карту.
+  const [dx,dy] = [[1,0],[-1,0],[0,1],[0,-1]][Math.floor(Math.random()*4)];
+  const offset = 7 + Math.floor(Math.random()*6);
+  const tx = 20 + dx*offset, ty = 20 + dy*offset;
+  safeZone = {x:tx*TILE+TILE/2,y:ty*TILE+TILE/2,radius:SAFE_RADIUS};
+  for(let y=ty-2;y<=ty+2;y++)
+    for(let x=tx-2;x<=tx+2;x++)map[y][x]=0;
+}
+
+function inSafeZone(x,y) {
+  return !!safeZone && Math.hypot(x-safeZone.x,y-safeZone.y)<=safeZone.radius;
+}
+function isPlayerSafe() {
+  return inSafeZone(player.x,player.y);
+}
+function isEnemyZoneTile(tx,ty) {
+  return !!safeZone && Math.hypot(tx*TILE+TILE/2-safeZone.x,ty*TILE+TILE/2-safeZone.y)<=safeZone.radius+ENEMY_RADIUS+2;
+}
+function canEnemyMoveTo(e,x,y) {
+  if(!canMoveTo(x,y,e.radius))return false;
+  if(!safeZone)return true;
+  const now=Math.hypot(e.x-safeZone.x,e.y-safeZone.y);
+  const next=Math.hypot(x-safeZone.x,y-safeZone.y);
+  // При штатном спавне враг всегда снаружи; если оказался внутри,
+  // разрешаем только движение наружу, чтобы не застрял.
+  return next>=safeZone.radius+e.radius+2 || next>now && now<safeZone.radius+e.radius+2;
 }
 
 function isSolid(tx, ty) {
@@ -867,10 +898,10 @@ function canMoveTo(x, y, r) {
 }
 
 // ===== BFS =====
-function findPath(sx, sy, ex, ey) {
+function findPath(sx, sy, ex, ey, avoidSafeZone = false) {
   const start = { x: Math.floor(sx / TILE), y: Math.floor(sy / TILE) };
   const goal = { x: Math.floor(ex / TILE), y: Math.floor(ey / TILE) };
-  if (isSolid(goal.x, goal.y)) return [];
+  if (isSolid(goal.x, goal.y) || avoidSafeZone && isEnemyZoneTile(goal.x, goal.y)) return [];
   if (start.x === goal.x && start.y === goal.y) return [];
 
   const key = (x, y) => y * WORLD_W + x;
@@ -898,7 +929,7 @@ function findPath(sx, sy, ex, ey) {
       const k = key(nx, ny);
       if (nx < 0 || ny < 0 || nx >= WORLD_W || ny >= WORLD_H) continue;
       if (visited[k]) continue;
-      if (isSolid(nx, ny)) continue;
+      if (isSolid(nx, ny) || avoidSafeZone && isEnemyZoneTile(nx, ny)) continue;
       visited[k] = 1;
       parent.set(k, cur);
       queue.push({ x: nx, y: ny });
@@ -923,7 +954,7 @@ function reachableTiles() {
 }
 function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
 function chooseSpot(test) {
-  const valid=reachable.filter(test);
+  const valid=reachable.filter(p=>(!safeZone||distance(p,safeZone)>=safeZone.radius+65)&&test(p));
   const roomy=valid.filter(p=>isOpenArea(p.tx,p.ty,1));
   const options=roomy.length ? roomy : valid;
   return options.length ? options[Math.floor(Math.random()*options.length)] : null;
@@ -960,7 +991,8 @@ function spawnPortals() {
   }
 }
 function nearestReachable(tx,ty) {
-  return reachable.reduce((best,p)=>Math.hypot(p.tx-tx,p.ty-ty)<Math.hypot(best.tx-tx,best.ty-ty)?p:best,reachable[0]);
+  const valid=reachable.filter(p=>!isEnemyZoneTile(p.tx,p.ty));
+  return valid.reduce((best,p)=>Math.hypot(p.tx-tx,p.ty-ty)<Math.hypot(best.tx-tx,best.ty-ty)?p:best,valid[0]);
 }
 
 function spawnEnemies(count, speed) {
@@ -975,10 +1007,11 @@ function spawnEnemies(count, speed) {
     enemies.push({
       x: spot.x,
       y: spot.y,
-      radius: 15,
+      radius: ENEMY_RADIUS,
       speed: speed,
       dirX: 0, dirY: 0,
       path: [], pathTimer: 0,
+      patrolling: false, patrolTarget: null, patrolTimer: 0,
       walkPhase: 0,
       hue: theme.enemyHue[i % theme.enemyHue.length],
       style: theme.enemyStyle
@@ -1082,6 +1115,7 @@ function catchPlayer() {
       const spot=nearestReachable(fx,fy);
       e.x=spot.x; e.y=spot.y;
       e.path = []; e.pathTimer = 0.5;
+      e.patrolling = false; e.patrolTarget = null; e.patrolTimer = 0;
     });
   }
 }
@@ -1152,17 +1186,48 @@ const SIM_STEP=1000/60;
 let lastTime=null,remainder=0,fpsTime=null,fpsAcc=0,fpsFrames=0;
 function resetClock(){lastTime=null;remainder=0;fpsTime=null;fpsAcc=0;fpsFrames=0;}
 
+function choosePatrolTarget(e) {
+  const valid=reachable.filter(p=>!isEnemyZoneTile(p.tx,p.ty)
+    && (!safeZone||distance(p,safeZone)>=TILE*5));
+  const nearby=valid.filter(p=>distance(p,e)>=TILE*4&&distance(p,e)<=TILE*9);
+  const options=nearby.length?nearby:valid;
+  return options.length?options[Math.floor(Math.random()*options.length)]:null;
+}
+
 function updateEnemies(dt) {
+  const sheltered=isPlayerSafe();
   for (const e of enemies) {
     e.pathTimer -= dt;
     e.hue = (e.hue + dt * 60) % 360;
 
-    if (e.pathTimer <= 0 || e.path.length === 0) {
-      e.path = findPath(e.x, e.y, player.x, player.y);
+    // Сразу забываем старый маршрут при входе/выходе из убежища,
+    // а не ждём очередного пересчёта пути.
+    if(e.patrolling!==sheltered){
+      e.patrolling=sheltered;e.patrolTarget=null;e.patrolTimer=0;
+      e.path=[];e.pathTimer=0;
+    }
+
+    let target=player;
+    if(sheltered){
+      e.patrolTimer-=dt;
+      if(!e.patrolTarget||distance(e,e.patrolTarget)<10||e.patrolTimer<=0){
+        e.patrolTarget=choosePatrolTarget(e);
+        e.patrolTimer=9+Math.random()*4;
+        e.pathTimer=0;
+      }
+      target=e.patrolTarget||e;
+    }
+
+    if (e.pathTimer <= 0) {
+      // Если игрок только что покинул круг, его клетка всё ещё может
+      // пересекать границу. Идём к ближайшей разрешённой клетке.
+      const tx=Math.floor(target.x/TILE),ty=Math.floor(target.y/TILE);
+      const goal=isEnemyZoneTile(tx,ty)?nearestReachable(tx,ty):target;
+      e.path = findPath(e.x, e.y, goal.x, goal.y, true);
       e.pathTimer = 0.4;
     }
 
-    let tx = player.x, ty = player.y;
+    let tx = target.x, ty = target.y;
     if (e.path.length > 0) {
       const next = e.path[0];
       tx = next.x * TILE + TILE / 2;
@@ -1182,14 +1247,15 @@ function updateEnemies(dt) {
     if (dist > 0.1) { e.dirX = dx / dist; e.dirY = dy / dist; }
     else { e.dirX = 0; e.dirY = 0; }
 
-    const nx = e.x + e.dirX * e.speed * dt;
-    if (canMoveTo(nx, e.y, e.radius)) e.x = nx;
-    const ny = e.y + e.dirY * e.speed * dt;
-    if (canMoveTo(e.x, ny, e.radius)) e.y = ny;
+    const step=Math.min(dist,e.speed*(sheltered?0.68:1)*dt);
+    const nx = e.x + e.dirX * step;
+    if (canEnemyMoveTo(e,nx,e.y)) e.x = nx;
+    const ny = e.y + e.dirY * step;
+    if (canEnemyMoveTo(e,e.x,ny)) e.y = ny;
 
     e.walkPhase += dt * 10;
 
-    if (player.invulnerable <= 0) {
+    if (!sheltered && player.invulnerable <= 0) {
       if (Math.hypot(player.x - e.x, player.y - e.y) < CATCH_DIST) catchPlayer();
     }
   }
@@ -1528,6 +1594,40 @@ function drawPortal(p) {
   ctx.stroke();
 }
 
+function drawSafeZone() {
+  if(!safeZone)return;
+  const x=safeZone.x-camera.x,y=safeZone.y-camera.y,r=safeZone.radius;
+  if(x < -r-20||y < -r-20||x>W+r+20||y>H+r+20)return;
+  const active=isPlayerSafe();
+  ctx.save();
+  const glow=ctx.createRadialGradient(x,y,0,x,y,r+12);
+  glow.addColorStop(0,active?'rgba(75, 235, 221, .45)':'rgba(53, 190, 185, .3)');
+  glow.addColorStop(.8,'rgba(49, 201, 188, .26)');
+  glow.addColorStop(1,'rgba(49, 201, 188, 0)');
+  ctx.fillStyle=glow;
+  ctx.beginPath();ctx.arc(x,y,r+12,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+  ctx.fillStyle='rgba(12, 72, 81, .78)';ctx.fill();
+  ctx.strokeStyle=active?'#e1fff6':'#75e4d7';ctx.lineWidth=active?4:3;ctx.stroke();
+  ctx.beginPath();ctx.arc(x,y,r-7,0,Math.PI*2);
+  ctx.setLineDash([5,6]);ctx.strokeStyle='rgba(182, 255, 241, .62)';ctx.lineWidth=1;ctx.stroke();
+  ctx.setLineDash([]);
+  // Эмблема щита отличает убежище от портала и выхода.
+  ctx.beginPath();
+  ctx.moveTo(x,y-25);ctx.lineTo(x+18,y-18);ctx.lineTo(x+15,y+3);
+  ctx.quadraticCurveTo(x+12,y+15,x,y+21);
+  ctx.quadraticCurveTo(x-12,y+15,x-15,y+3);
+  ctx.lineTo(x-18,y-18);ctx.closePath();
+  ctx.fillStyle='rgba(114, 228, 213, .3)';ctx.fill();
+  ctx.strokeStyle='#c9fff3';ctx.lineWidth=2;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x-7,y-1);ctx.lineTo(x-2,y+5);ctx.lineTo(x+9,y-7);
+  ctx.strokeStyle='#e2fff9';ctx.lineWidth=3;ctx.lineCap='round';ctx.stroke();
+  ctx.font='bold 11px system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.strokeStyle='#12383e';ctx.lineWidth=3;ctx.strokeText(active?'БЕЗОПАСНО':'УКРЫТИЕ',x,y+34);
+  ctx.fillStyle='#e1fff6';ctx.fillText(active?'БЕЗОПАСНО':'УКРЫТИЕ',x,y+34);
+  ctx.restore();
+}
+
 function drawEnemyBody(e, x, y, bob) {
   const style = e.style;
   const r = e.radius;
@@ -1755,6 +1855,7 @@ function draw() {
     for (let tx = startX; tx <= endX; tx++)
       drawTile(tx, ty, map[ty][tx]);
 
+  drawSafeZone();
   for (const k of keys) drawKey(k);
   for (const p of portals) drawPortal(p);
   drawDoor();

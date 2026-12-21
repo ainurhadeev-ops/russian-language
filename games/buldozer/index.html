@@ -2,7 +2,10 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1a1a2e">
     <title>Бульдозер-словесник</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -177,6 +180,74 @@
             #hud { top: 52px; max-width: 96vw; gap: 8px; padding: 6px 9px; white-space: normal; font-size: 13px; }
             #hud .word { font-size: 15px; letter-spacing: 1px; }
         }
+    
+        /* Solo touchscreen controls; the keyboard and duel layout are unchanged. */
+        #game { touch-action: none; }
+        html, body { overscroll-behavior: none; }
+        #start-menu { align-items: safe center; }
+        #touch-pad {
+            position: fixed; z-index: 12; width: 108px; height: 108px;
+            transform: translate(-50%, -50%); border-radius: 50%;
+            background: rgba(15,24,32,.18); border: 2px solid rgba(255,255,255,.42);
+            left: calc(max(12px, env(safe-area-inset-left)) + 58px);
+            top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 4px);
+            transform: translateX(-50%); pointer-events: none; user-select: none;
+            opacity: .60;
+        }
+        #touch-pad.active { opacity: .95; transform: translate(-50%, -50%); bottom: auto; }
+        #touch-knob {
+            position: absolute; width: 48px; height: 48px; border-radius: 50%;
+            left: 50%; top: 50%; transform: translate(-50%,-50%);
+            background: rgba(104,184,117,.75); border: 2px solid rgba(255,255,255,.8);
+        }
+        #touch-hint {
+            position: fixed; left: 50%; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 8px);
+            transform: translateX(-50%); max-width: 90vw; width: max-content;
+            padding: 8px 13px; font: 13px Arial,sans-serif; text-align:center;
+            color: #fff; background: rgba(16,25,32,.84); border-radius: 12px;
+            pointer-events: none; z-index: 13;
+        }
+        #touch-map-btn, #touch-fullscreen-btn {
+            position: fixed; top: 10px; height: 42px; z-index: 15; color: #eee;
+            background: #16213e; border: 1px solid #e94560; border-radius: 8px;
+            cursor: pointer; font: 14px Arial,sans-serif; padding: 0 11px;
+        }
+        #touch-map-btn { left: 98px; }
+        #touch-map-btn[aria-pressed="true"] { background: #35674b; border-color: #9ade9d; }
+        #touch-fullscreen-btn { right: 58px; width:42px; font-size: 22px; padding:0; }
+        body.touch-solo #game-menu-btn, body.touch-solo #settings-btn,
+        body.touch-solo #touch-map-btn, body.touch-solo #touch-fullscreen-btn {
+            top: calc(max(5px, env(safe-area-inset-top)) + 3px); height:42px;
+        }
+        body.touch-solo #game-menu-btn { left:max(8px,env(safe-area-inset-left)); padding:0 10px; }
+        body.touch-solo #touch-map-btn { left:calc(max(8px,env(safe-area-inset-left)) + 76px); }
+        body.touch-solo #settings-btn { right:max(8px,env(safe-area-inset-right)); width:42px; padding:0; font-size:20px; }
+        body.touch-solo #settings-btn .settings-label { display:none; }
+        body.touch-solo #touch-fullscreen-btn { right:calc(max(8px,env(safe-area-inset-right)) + 48px); }
+        body.touch-solo #hud {
+            top:calc(max(5px, env(safe-area-inset-top)) + 50px); max-width:calc(100vw - 16px);
+            gap:10px; padding:6px 10px; font-size:14px; white-space:normal;
+        }
+        body.touch-solo #hud .word { font-size:clamp(15px,4vw,20px); letter-spacing:1px; }
+        body.touch-solo #hud .mode { font-size:10px; }
+        body.touch-solo #msg { font-size:clamp(26px,7vw,42px); width:90%; }
+        body.touch-solo #msg .sub { font-size:clamp(14px,4vw,22px); }
+        #touch-notice {
+            position:fixed; inset:0; background:#0b1425cc; z-index:120; display:grid;
+            place-items:center; padding:18px; font-family:Arial,sans-serif; color:#eee;
+        }
+        #touch-notice article {
+            width:min(100%,400px); padding:22px; border:1px solid #e94560; border-radius:14px;
+            text-align:center; background:#16213e;
+        }
+        #touch-notice p { line-height:1.55; margin:12px 0 18px; }
+        #touch-notice button { padding:12px 20px; border:0; border-radius:8px; background:#e94560; color:#fff; font-size:16px; }
+        @media (max-height:430px) {
+            #start-menu { padding:8px; }
+            .menu-panel { padding:18px; }
+            .menu-actions { margin:14px 0; gap:8px; }
+            .menu-button-row { padding:10px 14px; min-height:50px; }
+        }
     </style>
 </head>
 <body>
@@ -187,7 +258,7 @@
                 <h1>Бульдозер-словесник</h1>
                 <p>Собирай слова, толкай кубики с буквами и добирайся до своей зоны.</p>
                 <div class="menu-actions">
-                    <button class="menu-button-row solo" id="start-single" type="button" onclick="showModeMenu(1)">Одиночная тренировка<small>Один игрок · WASD</small></button>
+                    <button class="menu-button-row solo" id="start-single" type="button" onclick="showModeMenu(1)">Одиночная тренировка<small>Один игрок · сенсорное управление или WASD</small></button>
                     <button class="menu-button-row duel" id="start-duel" type="button" onclick="showModeMenu(2)">Игра вдвоём<small>Два игрока · WASD и стрелки</small></button>
                     <button class="menu-button-row" type="button" onclick="showMenuSettings()">Настройки</button>
                 </div>
@@ -236,7 +307,12 @@
             <div class="mode" id="magnet-label">до импульса</div>
         </div>
     </div>
-    <button id="settings-btn" hidden onclick="openSettings()">⚙️ Настройки</button>
+    <button id="settings-btn" hidden onclick="openSettings()" aria-label="Настройки">⚙️<span class="settings-label"> Настройки</span></button>
+    <button id="touch-map-btn" type="button" aria-pressed="false" hidden>Карта</button>
+    <button id="touch-fullscreen-btn" type="button" aria-label="На весь экран" title="На весь экран" hidden>⛶</button>
+    <div id="touch-pad" aria-hidden="true" hidden><div id="touch-knob"></div></div>
+    <div id="touch-hint" hidden>Веди пальцем в нижней части экрана</div>
+    <div id="touch-notice" hidden><article role="dialog" aria-modal="true" aria-labelledby="touch-notice-title"><h2 id="touch-notice-title">Полный экран</h2><p id="touch-notice-text"></p><button id="touch-notice-close" type="button">Понятно</button></article></div>
     <div id="msg"></div>
 
     <div id="settings-modal">
@@ -265,8 +341,18 @@
         const ctx = canvas.getContext('2d');
 
         let W, H;
-        function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+        let prefersTouch=!!window.matchMedia?.('(pointer: coarse)').matches;
+        let pixelRatio=1;
+        function resize() {
+            W=Math.max(1,Math.round(window.visualViewport?.width||window.innerWidth));
+            H=Math.max(1,Math.round(window.visualViewport?.height||window.innerHeight));
+            pixelRatio=prefersTouch?Math.min(window.devicePixelRatio||1,2):1;
+            canvas.width=Math.round(W*pixelRatio);canvas.height=Math.round(H*pixelRatio);
+            canvas.style.width=W+'px';canvas.style.height=H+'px';
+            ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
+        }
         window.addEventListener('resize', resize);
+        window.visualViewport?.addEventListener('resize',resize);
         resize();
 
         // ===== Константы =====
@@ -305,6 +391,104 @@
         let playerCount = 2;
         let screen = 'menu';
         let settingsOpen = false;
+        let touchOverview=false,touchHintSeen=false,touchNoticeOpen=false;
+        const stick={id:null,baseX:0,baseY:0,x:0,y:0};
+        const stickRadius=54,stickDeadzone=.13;
+        function mobileSolo(){return screen==='playing'&&playerCount===1&&prefersTouch;}
+        function touchPlayable(){return mobileSolo()&&!settingsOpen&&!gameWon&&!touchNoticeOpen;}
+        function syncTouchUI(){
+            const mobile=mobileSolo(),allowed=touchPlayable();
+            document.body?.classList.toggle('touch-solo',mobile);
+            document.getElementById('touch-map-btn').hidden=!mobile;
+            document.getElementById('touch-fullscreen-btn').hidden=!mobile;
+            document.getElementById('touch-pad').hidden=!allowed;
+            document.getElementById('touch-hint').hidden=!allowed||touchHintSeen;
+            document.getElementById('touch-map-btn').setAttribute('aria-pressed',String(touchOverview));
+        }
+        function resetTouch(){
+            const id=stick.id;stick.id=null;stick.x=stick.y=0;
+            if(id!==null)try{if(canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id)}catch{}
+            const pad=document.getElementById('touch-pad'),knob=document.getElementById('touch-knob');
+            pad.classList.remove('active');pad.style.left='';pad.style.top='';
+            knob.style.left='50%';knob.style.top='50%';
+        }
+        function pointOnCanvas(e){
+            const r=canvas.getBoundingClientRect();
+            return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
+        }
+        canvas.addEventListener('pointerdown',e=>{
+            if(screen!=='playing'||playerCount!==1||settingsOpen||gameWon||touchNoticeOpen||stick.id!==null)return;
+            if(e.pointerType==='touch'||e.pointerType==='pen'){
+                if(!prefersTouch){prefersTouch=true;resize();syncTouchUI();}
+            }else if(!prefersTouch||e.button!==0)return;
+            const p=pointOnCanvas(e);if(p.y<H*.43)return;
+            e.preventDefault();stick.id=e.pointerId;stick.baseX=p.x;stick.baseY=p.y;stick.x=stick.y=0;
+            try{canvas.setPointerCapture(e.pointerId)}catch{}
+            touchHintSeen=true;syncTouchUI();
+            const pad=document.getElementById('touch-pad');
+            pad.classList.add('active');pad.style.left=p.x+'px';pad.style.top=p.y+'px';
+        });
+        canvas.addEventListener('pointermove',e=>{
+            if(stick.id!==e.pointerId)return;
+            if(!touchPlayable()){resetTouch();return;}
+            e.preventDefault();
+            const p=pointOnCanvas(e);
+            let dx=p.x-stick.baseX,dy=p.y-stick.baseY;
+            const len=Math.hypot(dx,dy);
+            if(len>stickRadius){dx*=stickRadius/len;dy*=stickRadius/len;}
+            const knob=document.getElementById('touch-knob');
+            knob.style.left=(stickRadius+dx)+'px';knob.style.top=(stickRadius+dy)+'px';
+            const mag=Math.hypot(dx,dy)/stickRadius;
+            if(mag<=stickDeadzone){stick.x=stick.y=0;return;}
+            const strength=(mag-stickDeadzone)/(1-stickDeadzone);
+            stick.x=dx/(mag*stickRadius)*strength;stick.y=dy/(mag*stickRadius)*strength;
+        });
+        function releaseStick(e){if(stick.id===e.pointerId)resetTouch();}
+        for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,releaseStick);
+        canvas.addEventListener('contextmenu',e=>e.preventDefault());
+        window.addEventListener('resize',resetTouch);
+        window.addEventListener('orientationchange',resetTouch);
+        window.visualViewport?.addEventListener('resize',resetTouch);
+        document.getElementById('touch-map-btn').addEventListener('click',()=>{
+            if(!mobileSolo())return;resetTouch();touchOverview=!touchOverview;syncTouchUI();
+            document.activeElement?.blur?.();
+        });
+        function mobileFullscreenActive(){return !!(document.fullscreenElement||document.webkitFullscreenElement);}
+        function fullscreenNotice(){
+            const ua=typeof navigator==='undefined'?'':navigator.userAgent||'';
+            const ios=/iPhone|iPad|iPod/.test(ua)||(typeof navigator!=='undefined'&&navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+            touchNoticeOpen=true;resetTouch();keys={};resetGameClock();syncTouchUI();
+            document.getElementById('touch-notice-text').textContent=ios
+                ?'Если Safari не разрешает полный экран, выбери «Поделиться» → «На экран Домой» и запусти игру с появившегося значка.'
+                :'Полноэкранный режим в этом браузере недоступен. Можно продолжить игру в обычном режиме.';
+            document.getElementById('touch-notice').hidden=false;
+        }
+        document.getElementById('touch-notice-close').addEventListener('click',()=>{
+            touchNoticeOpen=false;document.getElementById('touch-notice').hidden=true;resetGameClock();syncTouchUI();document.activeElement?.blur?.();
+        });
+        document.getElementById('touch-fullscreen-btn').addEventListener('click',async()=>{
+            try{
+                if(mobileFullscreenActive()){
+                    const exit=document.exitFullscreen||document.webkitExitFullscreen;
+                    if(!exit){fullscreenNotice();return;}
+                    await exit.call(document);
+                }else{
+                    const root=document.documentElement;
+                    const enter=root.requestFullscreen||root.webkitRequestFullscreen;
+                    if(!enter){fullscreenNotice();return;}
+                    if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'});
+                    else await enter.call(root);
+                }
+            }catch{fullscreenNotice();}
+            document.activeElement?.blur?.();
+        });
+        function syncFullscreen(){
+            const btn=document.getElementById('touch-fullscreen-btn'),active=mobileFullscreenActive();
+            btn.setAttribute('aria-label',active?'Выйти из полноэкранного режима':'На весь экран');
+            btn.setAttribute('aria-pressed',String(active));resize();resetTouch();resetGameClock();
+        }
+        document.addEventListener('fullscreenchange',syncFullscreen);
+        document.addEventListener('webkitfullscreenchange',syncFullscreen);
         let bankReady = false;
         let bankLoading = false;
 
@@ -556,12 +740,13 @@ function bankValidation(list){
         }
 
         function createLevel() {
-            resetGameClock();
+            resetGameClock();resetTouch();touchOverview=false;touchHintSeen=false;
             collected = [[], []];
             const gaps=mode==='insert'?chooseGaps():null;
             words=mode==='collect'?chooseWords():[];
 
             gameWon = false;
+            syncTouchUI();
             winner = null;
             particles = [];
             document.getElementById('msg').style.display = 'none';
@@ -750,14 +935,14 @@ function bankValidation(list){
         }
 
         document.addEventListener('keydown', (e) => {
-            if (screen !== 'playing' || settingsOpen || e.target?.matches?.('input, textarea, select, button, a')) return;
+            if (screen !== 'playing' || settingsOpen || touchNoticeOpen || e.target?.matches?.('input, textarea, select, button, a')) return;
             keys[e.code] = true;
             if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
             if (e.code === 'KeyR' && !e.repeat) createLevel();
         });
         document.addEventListener('keyup', (e) => { keys[e.code] = false; });
-        window.addEventListener('blur', () => { keys = {}; });
-        document.addEventListener('visibilitychange', () => { keys = {}; });
+        window.addEventListener('blur', () => { keys = {}; resetTouch(); });
+        document.addEventListener('visibilitychange', () => { keys = {}; resetTouch(); });
 
         function movePlayer(p, dx, dy) {
             if(mode==='insert'){
@@ -1022,9 +1207,14 @@ function bankValidation(list){
             const el = document.getElementById('msg');
             el.innerHTML = html;
             el.style.display = 'block';
+            resetTouch();syncTouchUI();
         }
 
+        let hudSignature='';
         function updateHUD() {
+            const signature=JSON.stringify([mode,playerCount,Math.ceil(magnetTimer/60),...players.map((p,i)=>[maskedWord(i),collected[i].length])]);
+            if(signature===hudSignature)return;
+            hudSignature=signature;
             for(let i=0;i<playerCount;i++){
                 const el=document.getElementById('p'+(i+1)+'-word');
                 el.parentElement.parentElement.style.display='';
@@ -1058,8 +1248,11 @@ function bankValidation(list){
                 if (keys[p.controls.right]) dx += 1;
                 if (keys[p.controls.up]) dy -= 1;
                 if (keys[p.controls.down]) dy += 1;
+                if(dx===0&&dy===0&&p.id===0&&touchPlayable()&&stick.id!==null){
+                    dx=stick.x;dy=stick.y;
+                }
                 if (dx !== 0 || dy !== 0) {
-                    const len = Math.hypot(dx, dy);
+                    const len = Math.max(1,Math.hypot(dx, dy));
                     dx /= len; dy /= len;
                     p.angle = Math.atan2(dy, dx) + Math.PI / 2;
                 }
@@ -1082,12 +1275,20 @@ function bankValidation(list){
         }
 
         function updateCamera() {
-            const availH = H - TOP_MARGIN;
-            const scaleX = W / WORLD_W;
-            const scaleY = availH / WORLD_H;
-            camera.scale = Math.min(scaleX, scaleY);
-            camera.offsetX = (W - WORLD_W * camera.scale) / 2;
-            camera.offsetY = TOP_MARGIN + (availH - WORLD_H * camera.scale) / 2;
+            const touch=mobileSolo();
+            const hudBottom=touch?(document.getElementById('hud').getBoundingClientRect?.().bottom||96):0;
+            const top=touch?Math.min(Math.max(0,H-80),Math.max(TOP_MARGIN,hudBottom+7)):TOP_MARGIN;
+            const availH=Math.max(1,H-top),fit=Math.min(W/WORLD_W,availH/WORLD_H);
+            camera.top=top;
+            camera.scale=touch&&!touchOverview?Math.max(fit,Math.min(1.05,Math.max(.75,Math.min(W,availH)/600))):fit;
+            if(touch&&!touchOverview){
+                const p=players[0],sw=WORLD_W*camera.scale,sh=WORLD_H*camera.scale;
+                camera.offsetX=sw>W?clamp(W/2-(p.x+p.w/2)*camera.scale,W-sw,0):(W-sw)/2;
+                camera.offsetY=top+(sh>availH?clamp(availH/2-(p.y+p.h/2)*camera.scale,availH-sh,0):(availH-sh)/2);
+            }else{
+                camera.offsetX=(W-WORLD_W*camera.scale)/2;
+                camera.offsetY=top+(availH-WORLD_H*camera.scale)/2;
+            }
         }
 
         function draw() {
@@ -1095,6 +1296,7 @@ function bankValidation(list){
             ctx.fillRect(0, 0, W, H);
 
             ctx.save();
+            if(mobileSolo()){ctx.beginPath();ctx.rect(0,camera.top,W,H-camera.top);ctx.clip();}
             ctx.translate(camera.offsetX, camera.offsetY);
             ctx.scale(camera.scale, camera.scale);
 
@@ -1376,7 +1578,7 @@ function bankValidation(list){
 
         function openSettings() {
             if(screen!=='playing')return;
-            settingsOpen=true;keys={};resetGameClock();
+            settingsOpen=true;keys={};resetTouch();syncTouchUI();resetGameClock();
             document.getElementById('collect-options').hidden=mode!=='collect';
             document.getElementById('insert-options').hidden=mode!=='insert';
             document.getElementById('word2-field').hidden=playerCount!==2;
@@ -1386,7 +1588,7 @@ function bankValidation(list){
             document.getElementById('settings-modal').style.display='flex';
         }
         function closeSettings() {
-            settingsOpen=false;keys={};resetGameClock();
+            settingsOpen=false;keys={};resetTouch();syncTouchUI();resetGameClock();
             document.getElementById('settings-modal').style.display='none';
             document.activeElement?.blur?.();
         }
@@ -1438,7 +1640,7 @@ function bankValidation(list){
             }
         }
         function returnToMenu(){
-            screen='menu';closeSettings();keys={};
+            screen='menu';touchNoticeOpen=false;document.getElementById('touch-notice').hidden=true;closeSettings();keys={};
             document.getElementById('hud').hidden=true;
             document.getElementById('settings-btn').hidden=true;
             document.getElementById('game-menu-btn').hidden=true;
@@ -1482,7 +1684,7 @@ function bankValidation(list){
         }
         document.addEventListener('visibilitychange', resetGameClock);
         function loop(now) {
-            const steps = advanceGameClock(now, () => screen === 'playing' && !settingsOpen && !gameWon, update);
+            const steps = advanceGameClock(now, () => screen === 'playing' && !settingsOpen && !gameWon && !touchNoticeOpen, update);
             if (screen === 'playing') {
                 updateCamera();
                 if (steps > 0) updateHUD();

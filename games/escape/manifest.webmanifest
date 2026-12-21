@@ -1,0 +1,10 @@
+{
+  "name": "5 Levels Escape",
+  "short_name": "Escape",
+  "lang": "ru",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a0a1a",
+  "theme_color": "#0a0a1a"
+}

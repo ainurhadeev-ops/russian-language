@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a1a">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>5 Levels Escape</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0a0a1a;
+    touch-action: none;
+    font-family: system-ui, sans-serif;
+    color: #fff;
+  }
+
+  #canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  #fullscreenBtn {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 12px) + 12px);
+    right: 12px;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(0, 150, 255, 0.85);
+    color: #fff;
+    border: none;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 100;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  }
+  #fullscreenBtn:active { transform: scale(0.92); }
+
+  #hudToggle {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 12px) + 12px);
+    left: 12px;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(0, 150, 255, 0.85);
+    color: #fff;
+    border: none;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 100;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  }
+  #hudToggle:active { transform: scale(0.92); }
+
+  #hudContent {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 12px) + 60px);
+    left: 12px;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: nowrap;
+    z-index: 100;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    transform: translateX(-10px) scale(0.95);
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  #hudContent.open {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    pointer-events: auto;
+  }
+
+  /* ===== Жизни ===== */
+  #lives {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 12px) + 12px);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6px;
+    z-index: 100;
+    padding: 8px 14px;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: 20px;
+  }
+  .heart {
+    width: 18px;
+    height: 18px;
+    background: #ff3366;
+    clip-path: path('M9 16 L1.5 8.5 A4.5 4.5 0 0 1 9 3 A4.5 4.5 0 0 1 16.5 8.5 Z');
+    transition: transform 0.2s, opacity 0.2s;
+  }
+  .heart.lost {
+    opacity: 0.2;
+    transform: scale(0.85);
+    background: #555;
+  }
+
+  /* ===== Таймер (счётчик времени вверх) ===== */
+  #timer {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 12px) + 12px);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: 20px;
+    z-index: 101;
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    margin-top: 48px;
+  }
+  .clock-icon {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    position: relative;
+  }
+  .clock-icon::before {
+    content: '';
+    position: absolute;
+    top: 1px;
+    left: 5px;
+    width: 2px;
+    height: 5px;
+    background: #fff;
+    border-radius: 1px;
+  }
+  .clock-icon::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    width: 4px;
+    height: 2px;
+    background: #fff;
+    border-radius: 1px;
+  }
+
+  /* ===== Уровень и ключи ===== */
+  #topBar {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 12px) + 12px);
+    right: calc(12px + 40px + 12px);
+    display: flex;
+    gap: 8px;
+    z-index: 100;
+  }
+
+  #levelBadge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  #keyCounter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .key-icon {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffe066, #cc9900);
+    position: relative;
+    box-shadow: 0 0 6px rgba(255, 200, 50, 0.6);
+  }
+  .key-icon::after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    left: 12px;
+    width: 10px;
+    height: 6px;
+    background: #cc9900;
+    border-radius: 0 2px 2px 0;
+  }
+  .key-icon::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 19px;
+    width: 3px;
+    height: 5px;
+    background: #cc9900;
+  }
+
+  /* ===== Экран смерти ===== */
+  #deathScreen {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.85);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+  #deathScreen.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #deathScreen h1 {
+    font-size: 36px;
+    margin-bottom: 16px;
+    color: #ff3366;
+    text-shadow: 0 0 20px rgba(255, 51, 102, 0.6);
+  }
+  #deathScreen p {
+    font-size: 16px;
+    color: rgba(255, 255, 255, 0.7);
+    margin-bottom: 24px;
+  }
+  #respawnBtn {
+    padding: 14px 32px;
+    background: rgba(0, 150, 255, 0.9);
+    color: #fff;
+    border: none;
+    border-radius: 24px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(0, 150, 255, 0.4);
+  }
+  #respawnBtn:active { transform: scale(0.95); }
+
+  /* ===== Экран победы ===== */
+  #winScreen {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+  }
+  #winScreen.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #winScreen h1 {
+    font-size: 42px;
+    margin-bottom: 16px;
+    color: #ffdd44;
+    text-shadow: 0 0 30px rgba(255, 221, 68, 0.8);
+    animation: winPulse 1.5s ease-in-out infinite;
+  }
+  @keyframes winPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+  #winScreen p {
+    font-size: 16px;
+    color: rgba(255, 255, 255, 0.8);
+    margin-bottom: 24px;
+  }
+  #winBtn {
+    padding: 14px 32px;
+    background: rgba(255, 180, 0, 0.9);
+    color: #111;
+    border: none;
+    border-radius: 24px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(255, 180, 0, 0.5);
+  }
+  #winBtn:active { transform: scale(0.95); }
+
+  /* ===== Баннер уровня ===== */
+  #levelBanner {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    padding: 20px 40px;
+    background: rgba(0, 0, 0, 0.85);
+    border-radius: 16px;
+    font-size: 22px;
+    font-weight: 700;
+    text-align: center;
+    z-index: 150;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+  }
+  #levelBanner.visible {
+    opacity: 1;
+  }
+  #levelBanner small {
+    display: block;
+    font-size: 13px;
+    font-weight: 400;
+    color: rgba(255, 255, 255, 0.7);
+    margin-top: 6px;
+  }
+
+  #hint {
+    position: fixed;
+    bottom: calc(env(safe-area-inset-bottom, 12px) + 20px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 10px 18px;
+    border-radius: 20px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.85);
+    pointer-events: none;
+    z-index: 90;
+    transition: opacity 0.4s ease;
+    white-space: nowrap;
+  }
+  #hint.hidden { opacity: 0; }
+
+  /* Layout for touch screens, including narrow phones and safe areas. */
+  html, body { overscroll-behavior: none; touch-action: auto; }
+  #canvas { position: fixed; inset: 0; }
+  #gameChrome {
+    position: fixed; top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
+    display: flex; flex-direction: column; gap: 6px; z-index: 220; pointer-events: none;
+  }
+  .chrome-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; }
+  .chrome-left { display: flex; gap: 5px; justify-self: start; }
+  .chrome-right { justify-self: end; }
+  #fullscreenBtn, #hudToggle, #backBtn {
+    position: static; width: 42px; height: 42px; border-radius: 50%; display: flex;
+    align-items: center; justify-content: center; transform: none; text-decoration: none;
+    color: #fff; background: rgba(0, 100, 175, .9); font-size: 20px; font-weight: 600;
+    border: 1px solid rgba(255,255,255,.25); pointer-events: auto;
+  }
+  #lives, #timer, #topBar { position: static; transform: none; margin: 0; }
+  #lives { gap: 3px; padding: 8px; }
+  #hudContent { top: calc(max(8px, env(safe-area-inset-top)) + 96px); left: max(8px, env(safe-area-inset-left)); }
+  .stats-row { display: flex; justify-content: center; align-items: center; gap: 6px; }
+  #topBar { gap: 6px; }
+  #timer, #levelBadge, #keyCounter { padding: 7px 10px; white-space: nowrap; font-size: 13px; }
+  #keyCounter .key-icon { margin-right: 9px; }
+  #hint { max-width: calc(100% - 24px); width: max-content; white-space: normal; text-align:center;
+    bottom: calc(max(4px, env(safe-area-inset-bottom)) + 12px); }
+  #levelBanner { width: max-content; max-width: calc(100% - 28px); padding: 15px 20px; }
+  #deathScreen, #winScreen { visibility: hidden; padding: 20px; text-align:center; }
+  #deathScreen.visible, #winScreen.visible { visibility: visible; }
+  #deathScreen h1, #winScreen h1 { font-size: clamp(26px, 6vw, 42px); }
+  .game-overlay[hidden] { display: none; }
+  .game-overlay { position: fixed; inset: 0; z-index: 210; display: grid; place-items:center;
+    background: rgba(5,9,20,.75); padding: max(104px, calc(env(safe-area-inset-top) + 100px)) 18px max(16px, env(safe-area-inset-bottom));
+    overflow:auto; touch-action:pan-y; }
+  .game-dialog { width: min(100%, 400px); padding: 24px 20px; text-align: center;
+    background: rgba(11,23,41,.96); border: 1px solid rgba(154,203,255,.3); border-radius: 20px;
+    box-shadow:0 12px 50px #0007; }
+  .game-dialog h1 { font-size: clamp(24px,6vw,34px); line-height: 1.15; margin-bottom:12px; }
+  .game-dialog p { line-height:1.55; color:#d5e0f0; font-size:15px; margin-bottom:18px; }
+  .game-dialog button { min-height:46px; width:100%; border:0; border-radius:12px; color:#fff;
+    background:#007dcc; font-size:16px; font-weight:700; padding:10px 16px; cursor:pointer; }
+  #fullscreenNotice { z-index: 300; padding:16px; }
+  @media(max-width:350px) {
+    #fullscreenBtn,#hudToggle,#backBtn { width:40px;height:40px; }
+    #lives { padding:6px; }
+    .heart { width:16px; }
+    .game-dialog { padding:18px 14px; }
+  }
+  @media(max-height:500px) { .game-overlay { padding-top:100px; padding-bottom:12px; } .game-dialog { padding:14px; } }
+
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<header id="gameChrome" aria-label="Управление игрой">
+  <div class="chrome-row">
+    <div class="chrome-left">
+      <a id="backBtn" href="../../#/games" aria-label="К играм" title="К играм">‹</a>
+      <button id="hudToggle" aria-label="Информация" aria-expanded="false">ⓘ</button>
+    </div>
+    <div id="lives" aria-label="Жизни"></div>
+    <div class="chrome-right"><button id="fullscreenBtn" aria-label="На весь экран" title="На весь экран">⛶</button></div>
+  </div>
+  <div class="stats-row">
+    <div id="timer"><span class="clock-icon"></span><span id="timerText">0:00</span></div>
+    <div id="topBar">
+      <div id="levelBadge">Ур. <span id="levelNum">1</span>/5</div>
+      <div id="keyCounter"><span class="key-icon"></span><span id="keyCount">0</span>/5</div>
+    </div>
+  </div>
+  <div id="hudContent">Позиция: <b id="pos">0, 0</b><br>FPS: <b id="fps">60</b><br>Врагов: <b id="enemyCount">0</b><br>Время: <b id="timeHud">0:00</b></div>
+</header>
+<div id="hint">Веди пальцем в нижней части экрана · Собери 5 ключей и найди дверь</div>
+
+<div id="levelBanner"></div>
+
+<div id="deathScreen">
+  <h1>Вас поймали!</h1>
+  <p id="deathText">Уровень начнётся заново</p>
+  <button id="respawnBtn">Возродиться</button>
+</div>
+
+<div id="winScreen">
+  <h1>🏆 Победа!</h1>
+  <p id="winText">Вы прошли все 5 уровней!</p>
+  <button id="winBtn">Играть снова</button>
+</div>
+
+<div id="startScreen" class="game-overlay">
+  <section class="game-dialog">
+    <h1>5 Levels Escape</h1>
+    <p>Собери пять ключей, найди дверь и пройди пять уровней. Управление — джойстик в нижней части экрана или WASD / стрелки.</p>
+    <button id="startBtn" type="button">Играть</button>
+  </section>
+</div>
+<div id="fullscreenNotice" class="game-overlay" hidden>
+  <section class="game-dialog" role="dialog" aria-modal="true" aria-labelledby="fsTitle">
+    <h1 id="fsTitle">Полный экран</h1>
+    <p id="fsMessage"></p>
+    <button id="fsClose" type="button">Понятно</button>
+  </section>
+</div>
+<script>
+// ===== Канвас =====
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const posEl = document.getElementById('pos');
+const fpsEl = document.getElementById('fps');
+const enemyCountEl = document.getElementById('enemyCount');
+const timeHudEl = document.getElementById('timeHud');
+const timerTextEl = document.getElementById('timerText');
+const hudToggle = document.getElementById('hudToggle');
+const hudContent = document.getElementById('hudContent');
+const fsBtn = document.getElementById('fullscreenBtn');
+const hintEl = document.getElementById('hint');
+const livesEl = document.getElementById('lives');
+const deathScreen = document.getElementById('deathScreen');
+const deathText = document.getElementById('deathText');
+const respawnBtn = document.getElementById('respawnBtn');
+const winScreen = document.getElementById('winScreen');
+const winText = document.getElementById('winText');
+const winBtn = document.getElementById('winBtn');
+const levelNumEl = document.getElementById('levelNum');
+const keyCountEl = document.getElementById('keyCount');
+const levelBanner = document.getElementById('levelBanner');
+const startScreen = document.getElementById('startScreen');
+const fullscreenNotice = document.getElementById('fullscreenNotice');
+const fsMessage = document.getElementById('fsMessage');
+
+let dpr = Math.min(window.devicePixelRatio || 1, 2);
+let W = 0, H = 0;
+
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, Math.round(window.visualViewport?.width || window.innerWidth));
+  H = Math.max(1, Math.round(window.visualViewport?.height || window.innerHeight));
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+resize();
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => { clearInput(); setTimeout(resize, 200); });
+window.visualViewport?.addEventListener('resize', resize);
+
+// ===== Константы =====
+const TILE = 48;
+const WORLD_W = 40;
+const WORLD_H = 40;
+const PORTAL_RADIUS = 22;
+const KEY_RADIUS = 12;
+const CATCH_DIST = 28;
+
+// ===== Стили уровней =====
+const LEVEL_THEMES = [
+  {
+    name: 'Зелёные луга',
+    desc: 'Собирайте ключи на траве',
+    grass: '#2d5a2d', grassDark: 'rgba(0,0,0,0.08)',
+    wall: '#4a3a2a', wallInner: '#3a2a1a', wallLight: '#5a4a3a',
+    rock: '#3a3a3a', rockLight: '#555', rockHighlight: '#666',
+    water: '#1a3a5a', waterLight: 'rgba(100,180,255,0.3)',
+    bgGradient: ['#12122a', '#05050f'],
+    enemyHue: [0, 20, 340, 10],
+    enemyStyle: 'slime',
+    density: { wall: 0.08, rock: 0.06, water: 0.04 },
+    enemyCount: 4, enemySpeed: 110
+  },
+  {
+    name: 'Каменные руины',
+    desc: 'Больше стен и камней',
+    grass: '#3a4a3a', grassDark: 'rgba(0,0,0,0.1)',
+    wall: '#5a4a3a', wallInner: '#3a2a1a', wallLight: '#6a5a4a',
+    rock: '#4a4a4a', rockLight: '#666', rockHighlight: '#777',
+    water: '#2a3a5a', waterLight: 'rgba(150,180,255,0.25)',
+    bgGradient: ['#1a1520', '#08050a'],
+    enemyHue: [280, 300, 260, 320],
+    enemyStyle: 'spike',
+    density: { wall: 0.12, rock: 0.10, water: 0.03 },
+    enemyCount: 5, enemySpeed: 120
+  },
+  {
+    name: 'Ледяная пустошь',
+    desc: 'Скользкий лёд и холодные враги',
+    grass: '#5a7a9a', grassDark: 'rgba(255,255,255,0.06)',
+    wall: '#4a5a7a', wallInner: '#2a3a5a', wallLight: '#6a7a9a',
+    rock: '#6a8aaa', rockLight: '#9abadd', rockHighlight: '#bcd8f0',
+    water: '#0a2a4a', waterLight: 'rgba(180,220,255,0.4)',
+    bgGradient: ['#0f1a2a', '#050810'],
+    enemyHue: [180, 200, 160, 220],
+    enemyStyle: 'ghost',
+    density: { wall: 0.10, rock: 0.08, water: 0.06 },
+    enemyCount: 5, enemySpeed: 115
+  },
+  {
+    name: 'Огненные пещеры',
+    desc: 'Лава и быстрые враги',
+    grass: '#4a2a1a', grassDark: 'rgba(0,0,0,0.15)',
+    wall: '#5a2a1a', wallInner: '#3a1a0a', wallLight: '#7a3a1a',
+    rock: '#4a3a3a', rockLight: '#6a4a4a', rockHighlight: '#8a5a5a',
+    water: '#7a2a0a', waterLight: 'rgba(255,180,80,0.5)',
+    bgGradient: ['#1a0a0a', '#080202'],
+    enemyHue: [15, 35, 0, 45],
+    enemyStyle: 'fire',
+    density: { wall: 0.14, rock: 0.06, water: 0.08 },
+    enemyCount: 6, enemySpeed: 125
+  },
+  {
+    name: 'Тёмная бездна',
+    desc: 'Финальный уровень — самые хитрые враги',
+    grass: '#1a1a2a', grassDark: 'rgba(100,100,255,0.05)',
+    wall: '#2a2a4a', wallInner: '#1a1a2a', wallLight: '#3a3a5a',
+    rock: '#2a2a3a', rockLight: '#4a4a5a', rockHighlight: '#5a5a7a',
+    water: '#0a0a2a', waterLight: 'rgba(100,100,200,0.4)',
+    bgGradient: ['#0a0a15', '#000000'],
+    enemyHue: [270, 290, 250, 310],
+    enemyStyle: 'shadow',
+    density: { wall: 0.16, rock: 0.10, water: 0.05 },
+    enemyCount: 7, enemySpeed: 130
+  }
+];
+
+// ===== Состояние =====
+let map = [];
+let theme = LEVEL_THEMES[0];
+let currentLevel = 1;
+const MAX_LEVEL = 5;
+let keysNeeded = 5;
+let keysCollected = 0;
+let door = { x: 0, y: 0, open: false, phase: 0 };
+let doorVisible = false;
+let keys = [];
+let enemies = [];
+let portals = [];
+
+const player = {
+  x: 20 * TILE + TILE / 2,
+  y: 20 * TILE + TILE / 2,
+  radius: 16,
+  speed: 240,
+  dirX: 0, dirY: 0,
+  walkPhase: 0,
+  moving: false,
+  speedMul: 0,
+  invulnerable: 0
+};
+
+const camera = { x: 0, y: 0 };
+
+const joystick = {
+  active: false, touchId: null,
+  baseX: 0, baseY: 0, knobX: 0, knobY: 0,
+  radius: 70, knobRadius: 32
+};
+
+let lives = 3;
+const MAX_LIVES = 3;
+let gameState = 'playing';
+let totalTimeElapsed = 0; // секунд прошло с начала игры (счётчик вверх)
+
+// ===== Генерация карты =====
+function generateMap(density) {
+  map = [];
+  for (let y = 0; y < WORLD_H; y++) {
+    const row = [];
+    for (let x = 0; x < WORLD_W; x++) {
+      if (x === 0 || y === 0 || x === WORLD_W - 1 || y === WORLD_H - 1) {
+        row.push(1);
+      } else {
+        const r = Math.random();
+        if (r < density.wall) row.push(1);
+        else if (r < density.wall + density.rock) row.push(2);
+        else if (r < density.wall + density.rock + density.water) row.push(3);
+        else row.push(0);
+      }
+    }
+    map.push(row);
+  }
+  for (let y = 18; y <= 22; y++)
+    for (let x = 18; x <= 22; x++) map[y][x] = 0;
+  for (let x = 2; x < WORLD_W - 2; x++)
+    if (map[20][x] !== 0) map[20][x] = 0;
+  for (let y = 2; y < WORLD_H - 2; y++)
+    if (map[y][20] !== 0) map[y][20] = 0;
+}
+
+function isSolid(tx, ty) {
+  if (tx < 0 || ty < 0 || tx >= WORLD_W || ty >= WORLD_H) return true;
+  const t = map[ty][tx];
+  return t === 1 || t === 2 || t === 3;
+}
+
+function isFreeTile(tx, ty) {
+  return tx > 0 && ty > 0 && tx < WORLD_W - 1 && ty < WORLD_H - 1 && map[ty][tx] === 0;
+}
+
+function isOpenArea(tx, ty, radius) {
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      if (!isFreeTile(tx + dx, ty + dy)) return false;
+    }
+  }
+  return true;
+}
+
+function canMoveTo(x, y, r) {
+  const points = [
+    [x - r, y - r], [x + r, y - r],
+    [x - r, y + r], [x + r, y + r],
+    [x, y]
+  ];
+  for (const [px, py] of points) {
+    const tx = Math.floor(px / TILE);
+    const ty = Math.floor(py / TILE);
+    if (isSolid(tx, ty)) return false;
+  }
+  return true;
+}
+
+// ===== BFS =====
+function findPath(sx, sy, ex, ey) {
+  const start = { x: Math.floor(sx / TILE), y: Math.floor(sy / TILE) };
+  const goal = { x: Math.floor(ex / TILE), y: Math.floor(ey / TILE) };
+  if (isSolid(goal.x, goal.y)) return [];
+  if (start.x === goal.x && start.y === goal.y) return [];
+
+  const key = (x, y) => y * WORLD_W + x;
+  const visited = new Uint8Array(WORLD_W * WORLD_H);
+  const parent = new Map();
+  const queue = [start];
+  visited[key(start.x, start.y)] = 1;
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+
+  for(let qi=0;qi<queue.length;qi++) {
+    const cur = queue[qi];
+    if (cur.x === goal.x && cur.y === goal.y) {
+      const path = [];
+      let node = cur;
+      while (node) {
+        path.push(node);
+        node = parent.get(key(node.x, node.y));
+      }
+      path.reverse();
+      return path.slice(1);
+    }
+    for (const [dx, dy] of dirs) {
+      const nx = cur.x + dx;
+      const ny = cur.y + dy;
+      const k = key(nx, ny);
+      if (nx < 0 || ny < 0 || nx >= WORLD_W || ny >= WORLD_H) continue;
+      if (visited[k]) continue;
+      if (isSolid(nx, ny)) continue;
+      visited[k] = 1;
+      parent.set(k, cur);
+      queue.push({ x: nx, y: ny });
+    }
+  }
+  return [];
+}
+
+// ===== Спавн объектов =====
+let reachable = [];
+function reachableTiles() {
+  const start = {tx:20,ty:20}, queue = [start];
+  const seen = new Set([20 * WORLD_W + 20]);
+  for (let i=0;i<queue.length;i++) {
+    const {tx,ty} = queue[i];
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx=tx+dx,ny=ty+dy,k=ny*WORLD_W+nx;
+      if (!seen.has(k) && isFreeTile(nx,ny)) { seen.add(k);queue.push({tx:nx,ty:ny}); }
+    }
+  }
+  return queue.map(({tx,ty})=>({tx,ty,x:tx*TILE+TILE/2,y:ty*TILE+TILE/2}));
+}
+function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function chooseSpot(test) {
+  const valid=reachable.filter(test);
+  const roomy=valid.filter(p=>isOpenArea(p.tx,p.ty,1));
+  const options=roomy.length ? roomy : valid;
+  return options.length ? options[Math.floor(Math.random()*options.length)] : null;
+}
+function spawnKeys(count) {
+  keys=[];
+  while(keys.length<count) {
+    const p=chooseSpot(p=>distance(p,player)>=180 && keys.every(k=>distance(p,k)>=120))
+      ||chooseSpot(p=>distance(p,player)>=180 && keys.every(k=>distance(p,k)>=TILE));
+    if(!p) throw new Error('Недостаточно доступных клеток');
+    keys.push({x:p.x,y:p.y,phase:Math.random()*Math.PI*2});
+  }
+}
+function spawnDoor() {
+  const p=chooseSpot(p=>distance(p,player)>=400 && keys.every(k=>distance(p,k)>=100))
+    ||chooseSpot(p=>distance(p,player)>=400 && keys.every(k=>distance(p,k)>=TILE));
+  if(!p) throw new Error('Нет доступного выхода');
+  door={x:p.x,y:p.y,open:false,phase:Math.random()*Math.PI*2};
+}
+function spawnPortals() {
+  portals=[];
+  function findOpenSpot(minDist,exclude) {
+    return chooseSpot(p=>distance(p,player)>=minDist && keys.every(k=>distance(p,k)>=100)
+      && distance(p,door)>=100 && exclude.every(k=>distance(p,k)>=120));
+  }
+  for(let i=0;i<2;i++){
+    const a=findOpenSpot(200,portals);
+    if(!a)continue;
+    const b=findOpenSpot(300,[...portals,a]);
+    if(!b)continue;
+    const p1={x:a.x,y:a.y,pair:null,cooldown:0,phase:Math.random()*Math.PI*2};
+    const p2={x:b.x,y:b.y,pair:p1,cooldown:0,phase:Math.random()*Math.PI*2};
+    p1.pair=p2;portals.push(p1,p2);
+  }
+}
+function nearestReachable(tx,ty) {
+  return reachable.reduce((best,p)=>Math.hypot(p.tx-tx,p.ty-ty)<Math.hypot(best.tx-tx,best.ty-ty)?p:best,reachable[0]);
+}
+
+function spawnEnemies(count, speed) {
+  enemies = [];
+  const spots = [
+    [3, 20], [36, 20], [20, 3], [20, 36],
+    [3, 3], [36, 3], [3, 36], [36, 36]
+  ];
+  for (let i = 0; i < count; i++) {
+    const [tx, ty] = spots[i % spots.length];
+    const spot=nearestReachable(tx,ty);
+    enemies.push({
+      x: spot.x,
+      y: spot.y,
+      radius: 15,
+      speed: speed,
+      dirX: 0, dirY: 0,
+      path: [], pathTimer: 0,
+      walkPhase: 0,
+      hue: theme.enemyHue[i % theme.enemyHue.length],
+      style: theme.enemyStyle
+    });
+  }
+  enemyCountEl.textContent = enemies.length;
+}
+
+// ===== Таймер =====
+function formatTime(sec) {
+  sec = Math.max(0, Math.floor(sec + 1e-8));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+function updateTimerDisplay() {
+  const t = formatTime(totalTimeElapsed);
+  if(timerTextEl.textContent!==t)timerTextEl.textContent=t;
+  if(timeHudEl.textContent!==t)timeHudEl.textContent=t;
+}
+
+// ===== Запуск уровня =====
+function startLevel(n, resetTimer) {
+  resetClock();
+  clearInput();
+  flashes.length=0;
+  currentLevel = n;
+  theme = LEVEL_THEMES[n - 1];
+  gameState = 'playing';
+  keysCollected = 0;
+  keysNeeded = 5;
+  keyCountEl.textContent = '0';
+  levelNumEl.textContent = n;
+
+  player.x = 20 * TILE + TILE / 2;
+  player.y = 20 * TILE + TILE / 2;
+  player.dirX = 0; player.dirY = 0;
+  player.speedMul = 0;
+  player.invulnerable = 1.5;
+  camera.x = player.x - W / 2;
+  camera.y = player.y - H / 2;
+
+  generateMap(theme.density);
+  reachable=reachableTiles();
+  spawnKeys(keysNeeded);
+  spawnDoor();
+  doorVisible = false;
+  spawnPortals();
+  spawnEnemies(theme.enemyCount, theme.enemySpeed);
+
+  lives = MAX_LIVES;
+  renderLives();
+
+  if (resetTimer) {
+    totalTimeElapsed = 0;
+    updateTimerDisplay();
+  }
+
+  showBanner(`Уровень ${n}`, theme.name + ' — ' + theme.desc);
+  deathScreen.classList.remove('visible');
+  winScreen.classList.remove('visible');
+}
+
+let bannerTimeout;
+function showBanner(title, subtitle) {
+  levelBanner.innerHTML = `${title}<small>${subtitle}</small>`;
+  levelBanner.classList.add('visible');
+  clearTimeout(bannerTimeout);
+  bannerTimeout=setTimeout(() => levelBanner.classList.remove('visible'), 2200);
+}
+
+function renderLives() {
+  livesEl.innerHTML = '';
+  livesEl.setAttribute('aria-label','Жизни: '+lives+' из '+MAX_LIVES);
+  for (let i = 0; i < MAX_LIVES; i++) {
+    const h = document.createElement('div');
+    h.className = 'heart' + (i >= lives ? ' lost' : '');
+    livesEl.appendChild(h);
+  }
+}
+
+// ===== Поимка =====
+function catchPlayer() {
+  lives--;
+  renderLives();
+  player.invulnerable = 2.0;
+  if (lives <= 0) {
+    gameState = 'dead';
+    deathScreen.classList.add('visible');
+    deathText.textContent = `Уровень ${currentLevel} начнётся заново`;
+    player.dirX = 0; player.dirY = 0; player.speedMul = 0;
+    joystick.active = false; joystick.touchId = null;
+  } else {
+    player.x = 20 * TILE + TILE / 2;
+    player.y = 20 * TILE + TILE / 2;
+    const farSpots = [[3, 3], [36, 3], [3, 36], [36, 36]];
+    enemies.forEach((e, i) => {
+      const [fx, fy] = farSpots[i % farSpots.length];
+      const spot=nearestReachable(fx,fy);
+      e.x=spot.x; e.y=spot.y;
+      e.path = []; e.pathTimer = 0.5;
+    });
+  }
+}
+
+respawnBtn.addEventListener('click', () => {
+  startLevel(currentLevel, false);
+});
+
+winBtn.addEventListener('click', () => {
+  currentLevel = 1;
+  startLevel(1, true);
+});
+
+// ===== Ввод =====
+function getTouchPos(t) {
+  const rect=canvas.getBoundingClientRect();
+  return {x:(t.clientX-rect.left)*W/rect.width,y:(t.clientY-rect.top)*H/rect.height};
+}
+const keys_ = {};
+function clearInput(){
+  joystick.active=false;joystick.touchId=null;
+  player.dirX=0;player.dirY=0;player.speedMul=0;player.moving=false;
+  for(const key of Object.keys(keys_)) keys_[key]=false;
+}
+canvas.addEventListener('pointerdown', e=>{
+  if(gameState!=='playing'||joystick.active||(e.pointerType==='mouse'&&e.button!==0))return;
+  const pos=getTouchPos(e);
+  if(pos.y<H*.45)return;
+  e.preventDefault();
+  joystick.active=true;joystick.touchId=e.pointerId;
+  joystick.baseX=joystick.knobX=pos.x;joystick.baseY=joystick.knobY=pos.y;
+  try{canvas.setPointerCapture(e.pointerId)}catch{}
+  hintEl.classList.add('hidden');
+});
+canvas.addEventListener('pointermove',e=>{
+  if(!joystick.active||joystick.touchId!==e.pointerId)return;
+  e.preventDefault();
+  const pos=getTouchPos(e);
+  let dx=pos.x-joystick.baseX,dy=pos.y-joystick.baseY;
+  const dist=Math.hypot(dx,dy),max=joystick.radius;
+  if(dist>max){dx*=max/dist;dy*=max/dist}
+  joystick.knobX=joystick.baseX+dx;joystick.knobY=joystick.baseY+dy;
+  const magnitude=Math.hypot(dx,dy)/max;
+  if(magnitude>.15){player.dirX=dx/(magnitude*max);player.dirY=dy/(magnitude*max);player.speedMul=Math.min(1,magnitude)}
+  else{player.dirX=0;player.dirY=0;player.speedMul=0}
+});
+function releasePointer(e){
+  if(joystick.active&&joystick.touchId===e.pointerId)clearInput();
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,releasePointer);
+const keyName=e=>(/^Key[WASD]$/.test(e.code)?e.code.slice(3).toLowerCase():e.key.toLowerCase());
+window.addEventListener('keydown',e=>{const key=keyName(e);if(gameState==='playing'&&['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)){e.preventDefault();keys_[key]=true}});
+window.addEventListener('keyup',e=>{keys_[keyName(e)]=false;});
+window.addEventListener('blur',()=>{clearInput();resetClock()});
+document.addEventListener('visibilitychange',()=>{clearInput();resetClock()});
+
+// Fixed 60 Hz simulation, separate from the display refresh rate.
+const SIM_STEP=1000/60;
+let lastTime=null,remainder=0,fpsTime=null,fpsAcc=0,fpsFrames=0;
+function resetClock(){lastTime=null;remainder=0;fpsTime=null;fpsAcc=0;fpsFrames=0;}
+
+function updateEnemies(dt) {
+  for (const e of enemies) {
+    e.pathTimer -= dt;
+    e.hue = (e.hue + dt * 60) % 360;
+
+    if (e.pathTimer <= 0 || e.path.length === 0) {
+      e.path = findPath(e.x, e.y, player.x, player.y);
+      e.pathTimer = 0.4;
+    }
+
+    let tx = player.x, ty = player.y;
+    if (e.path.length > 0) {
+      const next = e.path[0];
+      tx = next.x * TILE + TILE / 2;
+      ty = next.y * TILE + TILE / 2;
+      if (Math.hypot(tx - e.x, ty - e.y) < 6) {
+        e.path.shift();
+        if (e.path.length > 0) {
+          const nn = e.path[0];
+          tx = nn.x * TILE + TILE / 2;
+          ty = nn.y * TILE + TILE / 2;
+        }
+      }
+    }
+
+    const dx = tx - e.x, dy = ty - e.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 0.1) { e.dirX = dx / dist; e.dirY = dy / dist; }
+    else { e.dirX = 0; e.dirY = 0; }
+
+    const nx = e.x + e.dirX * e.speed * dt;
+    if (canMoveTo(nx, e.y, e.radius)) e.x = nx;
+    const ny = e.y + e.dirY * e.speed * dt;
+    if (canMoveTo(e.x, ny, e.radius)) e.y = ny;
+
+    e.walkPhase += dt * 10;
+
+    if (player.invulnerable <= 0) {
+      if (Math.hypot(player.x - e.x, player.y - e.y) < CATCH_DIST) catchPlayer();
+    }
+  }
+}
+
+function update(dt) {
+  if (gameState !== 'playing') return;
+  for(let i=flashes.length-1;i>=0;i--){flashes[i].life-=3*dt;if(flashes[i].life<=0)flashes.splice(i,1);}
+  // Счётчик времени идёт вверх, без ограничений
+  totalTimeElapsed += dt;
+  updateTimerDisplay();
+
+  if (player.invulnerable > 0) player.invulnerable -= dt;
+
+  let kx = 0, ky = 0;
+  if (keys_['w'] || keys_['arrowup']) ky -= 1;
+  if (keys_['s'] || keys_['arrowdown']) ky += 1;
+  if (keys_['a'] || keys_['arrowleft']) kx -= 1;
+  if (keys_['d'] || keys_['arrowright']) kx += 1;
+
+  let dirX = player.dirX, dirY = player.dirY;
+  let mul = player.speedMul ?? 1;
+  if (kx !== 0 || ky !== 0) {
+    const m = Math.hypot(kx, ky);
+    dirX = kx / m; dirY = ky / m; mul = 1;
+  }
+
+  const speed = player.speed * mul;
+  player.moving = (dirX !== 0 || dirY !== 0);
+
+  const nx = player.x + dirX * speed * dt;
+  if (canMoveTo(nx, player.y, player.radius)) player.x = nx;
+  const ny = player.y + dirY * speed * dt;
+  if (canMoveTo(player.x, ny, player.radius)) player.y = ny;
+
+  if (player.moving) player.walkPhase += dt * 10;
+  else player.walkPhase = 0;
+
+  // порталы
+  for (const p of portals) {
+    if (p.cooldown > 0) { p.cooldown -= dt; continue; }
+    if (Math.hypot(player.x - p.x, player.y - p.y) < PORTAL_RADIUS) {
+      const dest = p.pair;
+      if (!canMoveTo(dest.x, dest.y, player.radius)) {
+        let found = false;
+        for (let r = 1; r <= 3 && !found; r++) {
+          for (let dy = -r; dy <= r && !found; dy++) {
+            for (let dx = -r; dx <= r && !found; dx++) {
+              const tx = Math.floor(dest.x / TILE) + dx;
+              const ty = Math.floor(dest.y / TILE) + dy;
+              if (isFreeTile(tx, ty)) {
+                const fx = tx * TILE + TILE / 2;
+                const fy = ty * TILE + TILE / 2;
+                if (canMoveTo(fx, fy, player.radius)) {
+                  player.x = fx; player.y = fy;
+                  found = true;
+                }
+              }
+            }
+          }
+        }
+        if (!found) {
+          player.x = 20 * TILE + TILE / 2;
+          player.y = 20 * TILE + TILE / 2;
+        }
+      } else {
+        player.x = dest.x;
+        player.y = dest.y;
+      }
+      p.cooldown = 1.5; p.pair.cooldown = 1.5;
+      player.invulnerable = Math.max(player.invulnerable, 0.7);
+      spawnFlash(p.x, p.y, 'portal');
+      spawnFlash(player.x, player.y, 'portal');
+      break;
+    }
+  }
+
+  // ключи
+  for (let i = keys.length - 1; i >= 0; i--) {
+    const k = keys[i];
+    if (Math.hypot(player.x - k.x, player.y - k.y) < player.radius + KEY_RADIUS) {
+      keys.splice(i, 1);
+      keysCollected++;
+      keyCountEl.textContent = keysCollected;
+      spawnFlash(k.x, k.y, 'key');
+      if (keysCollected >= keysNeeded && !doorVisible) {
+        doorVisible = true;
+        showBanner('Дверь открыта!', 'Найдите её и войдите');
+      }
+    }
+  }
+
+  // дверь
+  if (doorVisible) {
+    door.open = true;
+    if (Math.hypot(player.x - door.x, player.y - door.y) < 28) {
+      if (currentLevel >= MAX_LEVEL) {
+        gameState = 'win';
+        winText.textContent = `Вы прошли все 5 уровней за ${formatTime(totalTimeElapsed)}!`;
+        winScreen.classList.add('visible');
+        player.dirX = 0; player.dirY = 0; player.speedMul = 0;
+        clearInput();
+        return;
+      } else {
+        startLevel(currentLevel + 1, false);
+        return;
+      }
+    }
+  }
+
+  updateEnemies(dt);
+
+  const targetCamX = player.x - W / 2;
+  const targetCamY = player.y - H / 2;
+  camera.x += (targetCamX - camera.x) * Math.min(1, dt * 8);
+  camera.y += (targetCamY - camera.y) * Math.min(1, dt * 8);
+
+  const maxCamX = WORLD_W * TILE - W;
+  const maxCamY = WORLD_H * TILE - H;
+  if (maxCamX > 0) camera.x = Math.max(0, Math.min(maxCamX, camera.x));
+  else camera.x = (WORLD_W * TILE - W) / 2;
+  if (maxCamY > 0) camera.y = Math.max(0, Math.min(maxCamY, camera.y));
+  else camera.y = (WORLD_H * TILE - H) / 2;
+}
+
+// ===== Эффекты =====
+const flashes = [];
+function spawnFlash(x, y, type) {
+  flashes.push({ x, y, life: 1, type });
+}
+
+// ===== Отрисовка =====
+function drawTile(tx, ty, type) {
+  const x = tx * TILE - camera.x;
+  const y = ty * TILE - camera.y;
+  if (x + TILE < 0 || y + TILE < 0 || x > W || y > H) return;
+
+  switch (type) {
+    case 0: {
+      ctx.fillStyle = theme.grass;
+      ctx.fillRect(x, y, TILE, TILE);
+      ctx.fillStyle = theme.grassDark;
+      const seed = ((tx * 73856093) ^ (ty * 19349663)) >>> 0;
+      for (let i = 0; i < 3; i++) {
+        const rx = (seed >> (i * 5)) & 15;
+        const ry = (seed >> (i * 5 + 3)) & 15;
+        ctx.fillRect(x + rx * 3, y + ry * 3, 2, 2);
+      }
+      break;
+    }
+    case 1: {
+      ctx.fillStyle = theme.wall;
+      ctx.fillRect(x, y, TILE, TILE);
+      ctx.fillStyle = theme.wallInner;
+      ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+      ctx.fillStyle = theme.wallLight;
+      ctx.fillRect(x + 4, y + 4, TILE - 8, TILE / 2 - 6);
+      break;
+    }
+    case 2: {
+      ctx.fillStyle = theme.rock;
+      ctx.fillRect(x, y, TILE, TILE);
+      ctx.fillStyle = theme.rockLight;
+      ctx.beginPath();
+      ctx.arc(x + TILE / 2, y + TILE / 2, TILE / 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = theme.rockHighlight;
+      ctx.beginPath();
+      ctx.arc(x + TILE / 2 - 4, y + TILE / 2 - 4, TILE / 6, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 3: {
+      ctx.fillStyle = theme.water;
+      ctx.fillRect(x, y, TILE, TILE);
+      const t = totalTimeElapsed;
+      ctx.fillStyle = theme.waterLight;
+      for (let i = 0; i < 2; i++) {
+        const ox = Math.sin(t * 2 + tx + i) * 4;
+        const oy = Math.cos(t * 1.5 + ty + i) * 4;
+        ctx.beginPath();
+        ctx.arc(x + TILE / 2 + ox + (i ? 10 : -10), y + TILE / 2 + oy, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+  }
+}
+
+function drawKey(k) {
+  const x = k.x - camera.x;
+  const y = k.y - camera.y;
+  if (x < -40 || y < -40 || x > W + 40 || y > H + 40) return;
+
+  const t = totalTimeElapsed;
+  const bob = Math.sin(t * 2.5 + k.phase) * 3;
+  const rot = Math.sin(t * 1.5 + k.phase) * 0.3;
+
+  const g = ctx.createRadialGradient(x, y + bob, 0, x, y + bob, 28);
+  g.addColorStop(0, 'rgba(255, 220, 80, 0.5)');
+  g.addColorStop(1, 'rgba(255, 220, 80, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y + bob, 28, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 12, 8, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.rotate(rot);
+
+  ctx.beginPath();
+  ctx.arc(-6, 0, 7, 0, Math.PI * 2);
+  ctx.strokeStyle = '#ffcc33';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(-6, 0, 7, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffcc33';
+  ctx.fillRect(0, -2, 16, 4);
+  ctx.fillRect(10, -2, 3, 7);
+  ctx.fillRect(15, -2, 3, 5);
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+  ctx.fillRect(-10, -4, 4, 2);
+  ctx.restore();
+}
+
+function drawDoor() {
+  if (!doorVisible) return;
+  const x = door.x - camera.x;
+  const y = door.y - camera.y;
+  if (x < -60 || y < -60 || x > W + 60 || y > H + 60) return;
+
+  const t = totalTimeElapsed;
+  const pulse = 1 + Math.sin(t * 3 + door.phase) * 0.1;
+  const r = 32 * pulse;
+
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.5);
+  g.addColorStop(0, 'rgba(80, 255, 120, 0.9)');
+  g.addColorStop(0.5, 'rgba(50, 200, 80, 0.4)');
+  g.addColorStop(1, 'rgba(50, 200, 80, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 2.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(30, 80, 40, 0.9)';
+  ctx.fill();
+
+  ctx.strokeStyle = '#66ff88';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(200, 255, 220, 0.8)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let a = 0; a < Math.PI * 4; a += 0.2) {
+    const rr = a / (Math.PI * 4) * r * 0.8;
+    const px = x + Math.cos(a + t * 4) * rr;
+    const py = y + Math.sin(a + t * 4) * rr;
+    if (a === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.moveTo(x, y - 12);
+  ctx.lineTo(x - 8, y + 2);
+  ctx.lineTo(x - 3, y + 2);
+  ctx.lineTo(x - 3, y + 12);
+  ctx.lineTo(x + 3, y + 12);
+  ctx.lineTo(x + 3, y + 2);
+  ctx.lineTo(x + 8, y + 2);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawPortal(p) {
+  const x = p.x - camera.x;
+  const y = p.y - camera.y;
+  if (x < -60 || y < -60 || x > W + 60 || y > H + 60) return;
+
+  const t = totalTimeElapsed;
+  const pulse = 1 + Math.sin(t * 3 + p.phase) * 0.15;
+  const r = PORTAL_RADIUS * pulse;
+
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.5);
+  g.addColorStop(0, 'rgba(160, 80, 255, 0.8)');
+  g.addColorStop(0.5, 'rgba(100, 50, 200, 0.4)');
+  g.addColorStop(1, 'rgba(100, 50, 200, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 2.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.7, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(220, 180, 255, 0.95)';
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let a = 0; a < Math.PI * 4; a += 0.2) {
+    const rr = a / (Math.PI * 4) * r * 0.9;
+    const px = x + Math.cos(a + t * 3) * rr;
+    const py = y + Math.sin(a + t * 3) * rr;
+    if (a === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(200, 120, 255, 0.9)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+}
+
+function drawEnemyBody(e, x, y, bob) {
+  const style = e.style;
+  const r = e.radius;
+
+  if (style === 'slime') {
+    ctx.beginPath();
+    ctx.moveTo(x - r, y + bob + r * 0.6);
+    ctx.quadraticCurveTo(x - r, y + bob - r * 1.2, x, y + bob - r * 1.3);
+    ctx.quadraticCurveTo(x + r, y + bob - r * 1.2, x + r, y + bob + r * 0.6);
+    ctx.quadraticCurveTo(x + r, y + bob + r, x, y + bob + r);
+    ctx.quadraticCurveTo(x - r, y + bob + r, x - r, y + bob + r * 0.6);
+    ctx.closePath();
+    const g = ctx.createRadialGradient(x - r * 0.3, y + bob - r * 0.4, 2, x, y + bob, r * 1.5);
+    g.addColorStop(0, `hsl(${e.hue}, 90%, 70%)`);
+    g.addColorStop(1, `hsl(${(e.hue + 30) % 360}, 90%, 35%)`);
+    ctx.fillStyle = g;
+    ctx.fill();
+  } else if (style === 'spike') {
+    const spikes = 8;
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const ang = (i / (spikes * 2)) * Math.PI * 2 + performance.now() / 500;
+      const rad = i % 2 === 0 ? r * 1.3 : r * 0.85;
+      const px = x + Math.cos(ang) * rad;
+      const py = y + bob + Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    const g = ctx.createRadialGradient(x - r * 0.3, y + bob - r * 0.3, 2, x, y + bob, r * 1.4);
+    g.addColorStop(0, `hsl(${e.hue}, 90%, 70%)`);
+    g.addColorStop(1, `hsl(${(e.hue + 30) % 360}, 90%, 35%)`);
+    ctx.fillStyle = g;
+    ctx.fill();
+  } else if (style === 'ghost') {
+    ctx.beginPath();
+    ctx.arc(x, y + bob - r * 0.3, r, Math.PI, 0, false);
+    const waveCount = 4;
+    const waveW = (r * 2) / waveCount;
+    for (let i = 0; i < waveCount; i++) {
+      const wx = x + r - i * waveW;
+      const phase = performance.now() / 300 + i;
+      const wy = y + bob + r * 0.7 + Math.sin(phase) * 4;
+      ctx.quadraticCurveTo(wx - waveW / 2, wy + 8, wx - waveW, wy - 2);
+    }
+    ctx.closePath();
+    ctx.fillStyle = `hsla(${e.hue}, 70%, 70%, 0.85)`;
+    ctx.fill();
+    ctx.strokeStyle = `hsla(${e.hue}, 90%, 90%, 0.9)`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  } else if (style === 'fire') {
+    const g = ctx.createRadialGradient(x, y + bob, 2, x, y + bob, r * 1.6);
+    g.addColorStop(0, `hsl(60, 100%, 80%)`);
+    g.addColorStop(0.5, `hsl(${e.hue}, 100%, 60%)`);
+    g.addColorStop(1, `hsl(${e.hue - 20}, 100%, 30%)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y + bob, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = `hsl(${e.hue}, 100%, 70%)`;
+    for (let i = 0; i < 3; i++) {
+      const fx = x - 8 + i * 8;
+      const phase = performance.now() / 200 + i * 1.7;
+      const fh = r * 0.8 + Math.sin(phase) * 4;
+      ctx.beginPath();
+      ctx.moveTo(fx - 4, y + bob - r * 0.6);
+      ctx.quadraticCurveTo(fx, y + bob - r * 0.6 - fh, fx + 4, y + bob - r * 0.6);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (style === 'shadow') {
+    const t = performance.now() / 300;
+    const ag = ctx.createRadialGradient(x, y + bob, 0, x, y + bob, r * 2);
+    ag.addColorStop(0, `hsla(${e.hue}, 90%, 50%, 0.5)`);
+    ag.addColorStop(1, `hsla(${e.hue}, 90%, 30%, 0)`);
+    ctx.fillStyle = ag;
+    ctx.beginPath();
+    ctx.arc(x, y + bob, r * 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    const segs = 12;
+    for (let i = 0; i <= segs; i++) {
+      const ang = (i / segs) * Math.PI * 2;
+      const noise = Math.sin(ang * 3 + t) * 3 + Math.sin(ang * 5 - t * 1.3) * 2;
+      const rad = r + noise;
+      const px = x + Math.cos(ang) * rad;
+      const py = y + bob + Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    const g = ctx.createRadialGradient(x - 3, y + bob - 3, 2, x, y + bob, r * 1.5);
+    g.addColorStop(0, `hsl(${e.hue}, 70%, 35%)`);
+    g.addColorStop(1, `hsl(${e.hue}, 80%, 12%)`);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = `hsl(${e.hue}, 90%, 60%)`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+}
+
+function drawEnemy(e) {
+  const x = e.x - camera.x;
+  const y = e.y - camera.y;
+  if (x < -60 || y < -60 || x > W + 60 || y > H + 60) return;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + e.radius * 0.7, e.radius * 0.9, e.radius * 0.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const bob = Math.sin(e.walkPhase) * 2;
+  drawEnemyBody(e, x, y, bob);
+
+  const ang = Math.atan2(player.y - e.y, player.x - e.x);
+  const ex = x + Math.cos(ang) * 6;
+  const ey = y + bob + Math.sin(ang) * 6;
+
+  if (e.style !== 'shadow' && e.style !== 'ghost') {
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(ex - 4, ey - 2, 2.5, 0, Math.PI * 2);
+    ctx.arc(ex + 4, ey - 2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.beginPath();
+    ctx.arc(ex - 4 + Math.cos(ang) * 1.2, ey - 2 + Math.sin(ang) * 1.2, 1.2, 0, Math.PI * 2);
+    ctx.arc(ex + 4 + Math.cos(ang) * 1.2, ey - 2 + Math.sin(ang) * 1.2, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (e.style === 'ghost') {
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(ex - 4, ey - 2, 3, 0, Math.PI * 2);
+    ctx.arc(ex + 4, ey - 2, 3, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (e.style === 'shadow') {
+    ctx.fillStyle = `hsl(${e.hue}, 100%, 75%)`;
+    ctx.beginPath();
+    ctx.arc(ex - 4, ey - 2, 2.5, 0, Math.PI * 2);
+    ctx.arc(ex + 4, ey - 2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(ex - 4, ey - 2, 1.2, 0, Math.PI * 2);
+    ctx.arc(ex + 4, ey - 2, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (e.style !== 'ghost' && e.style !== 'shadow') {
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ex - 7, ey - 6);
+    ctx.lineTo(ex - 2, ey - 4);
+    ctx.moveTo(ex + 7, ey - 6);
+    ctx.lineTo(ex + 2, ey - 4);
+    ctx.stroke();
+  }
+}
+
+function drawPlayer() {
+  const px = player.x - camera.x;
+  const py = player.y - camera.y;
+
+  if (player.invulnerable > 0) {
+    const blink = Math.floor(player.invulnerable * 10) % 2;
+    if (blink === 0) ctx.globalAlpha = 0.4;
+  }
+
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(px, py + player.radius * 0.7, player.radius * 0.9, player.radius * 0.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const bob = player.moving ? Math.sin(player.walkPhase) * 3 : 0;
+
+  ctx.fillStyle = '#2a2a4a';
+  const legOffset = player.moving ? Math.sin(player.walkPhase) * 5 : 0;
+  ctx.beginPath();
+  ctx.arc(px - 8, py + 10 + legOffset, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(px + 8, py + 10 - legOffset, 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  const bodyGrad = ctx.createRadialGradient(px - 4, py - 4 + bob, 2, px, py + bob, player.radius + 4);
+  bodyGrad.addColorStop(0, '#6ab8ff');
+  bodyGrad.addColorStop(1, '#2a6ac8');
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.arc(px, py + bob, player.radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(px - 5, py - 4 + bob, 3, 0, Math.PI * 2);
+  ctx.arc(px + 5, py - 4 + bob, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#111';
+  ctx.beginPath();
+  ctx.arc(px - 5, py - 4 + bob, 1.5, 0, Math.PI * 2);
+  ctx.arc(px + 5, py - 4 + bob, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.globalAlpha = 1;
+}
+
+function draw() {
+  const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H));
+  g.addColorStop(0, theme.bgGradient[0]);
+  g.addColorStop(1, theme.bgGradient[1]);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  const startX = Math.max(0, Math.floor(camera.x / TILE) - 1);
+  const startY = Math.max(0, Math.floor(camera.y / TILE) - 1);
+  const endX = Math.min(WORLD_W - 1, Math.floor((camera.x + W) / TILE) + 1);
+  const endY = Math.min(WORLD_H - 1, Math.floor((camera.y + H) / TILE) + 1);
+
+  for (let ty = startY; ty <= endY; ty++)
+    for (let tx = startX; tx <= endX; tx++)
+      drawTile(tx, ty, map[ty][tx]);
+
+  for (const k of keys) drawKey(k);
+  for (const p of portals) drawPortal(p);
+  drawDoor();
+  for (const e of enemies) drawEnemy(e);
+  drawPlayer();
+
+  for (let i = flashes.length - 1; i >= 0; i--) {
+    const f = flashes[i];
+    if (f.life <= 0) continue;
+    const x = f.x - camera.x;
+    const y = f.y - camera.y;
+    if (f.type === 'portal') {
+      ctx.beginPath();
+      ctx.arc(x, y, 60 * (1 - f.life), 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(200, 120, 255, ${f.life})`;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    } else if (f.type === 'key') {
+      const rr = 35 * (1 - f.life);
+      ctx.fillStyle = `rgba(255, 220, 80, ${f.life})`;
+      for (let k = 0; k < 8; k++) {
+        const ang = k / 8 * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr, 3 * f.life, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  if (joystick.active) {
+    ctx.beginPath();
+    ctx.arc(joystick.baseX, joystick.baseY, joystick.radius, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(joystick.knobX, joystick.knobY, joystick.knobRadius, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(100, 180, 255, 0.8)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+// ===== Главный цикл =====
+function loop(now) {
+  if(document.hidden||gameState!=='playing') { lastTime=null;remainder=0; }
+  else if(lastTime===null)lastTime=now;
+  else {
+    remainder+=Math.min(250,Math.max(0,now-lastTime));lastTime=now;
+    while(remainder+1e-7>=SIM_STEP&&gameState==='playing'){
+      remainder=Math.max(0,remainder-SIM_STEP);
+      update(1/60);
+    }
+  }
+  draw();
+  if(fpsTime!==null){fpsAcc+=(now-fpsTime)/1000;fpsFrames++;}
+  fpsTime=now;
+  if(fpsAcc>=.5){fpsEl.textContent=Math.round(fpsFrames/fpsAcc);fpsAcc=0;fpsFrames=0;}
+  posEl.textContent=Math.round(player.x)+', '+Math.round(player.y);
+  requestAnimationFrame(loop);
+}
+startLevel(1,true);
+gameState='ready';
+clearTimeout(bannerTimeout);levelBanner.classList.remove('visible');
+document.getElementById('startBtn').addEventListener('click',()=>{
+  startScreen.hidden=true;gameState='playing';resetClock();
+  showBanner('Уровень '+currentLevel,theme.name+' — '+theme.desc);
+});
+requestAnimationFrame(loop);
+
+// ===== HUD =====
+hudToggle.addEventListener('click', (e) => {
+  e.stopPropagation();
+  hudToggle.setAttribute('aria-expanded',String(hudContent.classList.toggle('open')));
+});
+
+// ===== Полный экран =====
+const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const fullscreenActive=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+let stateBeforeNotice=null;
+function showFullscreenNotice(message){
+  stateBeforeNotice=gameState;
+  if(gameState==='playing')gameState='paused';
+  clearInput();resetClock();fsMessage.textContent=message;fullscreenNotice.hidden=false;
+  document.getElementById('fsClose').focus();
+}
+function fullscreenFallback(){
+  const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  showFullscreenNotice(appleMobile
+    ? 'Если браузер не поддерживает полный экран, открой игру в Safari, нажми «Поделиться» → «На экран Домой» и запусти игру с появившегося значка.'
+    : 'В этом браузере полный экран недоступен. Игра продолжит работать в обычном режиме.');
+}
+document.getElementById('fsClose').addEventListener('click',()=>{
+  fullscreenNotice.hidden=true;if(stateBeforeNotice==='playing')gameState='playing';
+  stateBeforeNotice=null;resetClock();fsBtn.focus();
+});
+function syncFullscreen(){
+  const active=fullscreenActive();
+  fsBtn.setAttribute('aria-label',active?'Выйти из полноэкранного режима':'На весь экран');
+  fsBtn.setAttribute('aria-pressed',String(active));fsBtn.title=fsBtn.getAttribute('aria-label');
+  fsBtn.style.opacity=active?'.65':'1';resize();clearInput();resetClock();
+}
+fsBtn.addEventListener('click',async()=>{
+  if(isStandalone()&&!fullscreenActive()){
+    showFullscreenNotice('Игра уже открыта отдельно, без обычных панелей браузера.');return;
+  }
+  try{
+    if(fullscreenActive()){
+      const exit=document.exitFullscreen||document.webkitExitFullscreen;
+      if(exit)await exit.call(document);else fullscreenFallback();
+    }else{
+      const root=document.documentElement;
+      const enter=root.requestFullscreen||root.webkitRequestFullscreen;
+      if(!enter){fullscreenFallback();return;}
+      if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'});
+      else await root.webkitRequestFullscreen();
+    }
+  }catch{fullscreenFallback();}
+});
+document.addEventListener('fullscreenchange',syncFullscreen);
+document.addEventListener('webkitfullscreenchange',syncFullscreen);
+
+
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('gesturestart', e => e.preventDefault());
+</script>
+</body>
+</html>

@@ -691,6 +691,9 @@ function retryMusicOnGesture(e) {
   if(!musicMayPlay()||e.repeat||e.target?.closest?.('button,a'))return;
   if(musicStatus==='blocked'||(musicAudio.paused&&musicStatus!=='loading'&&musicStatus!=='error'))startMusic(true);
 }
+musicAudio.addEventListener('error',()=>{
+  if(musicEnabled&&musicLoaded){musicRequest++;musicStatus='error';syncMusicButton();}
+});
 document.addEventListener('touchend',retryMusicOnGesture,{capture:true,passive:true});
 document.addEventListener('pointerup',retryMusicOnGesture,true);
 document.addEventListener('keydown',retryMusicOnGesture,true);

@@ -224,7 +224,22 @@
         body.touch-solo #settings-btn { right:max(8px,env(safe-area-inset-right)); font-size:20px; }
         body.touch-solo #settings-btn .settings-label { display:none; }
         body.touch-solo #touch-fullscreen-btn { right:calc(max(8px,env(safe-area-inset-right)) + 52px); }
-        body.touch-solo #hud { display:none !important; }
+        #hud #campaign-timer, #hud.campaign-hud #magnet-timer {
+            font-weight:700; font-variant-numeric:tabular-nums; color:#e7f2eb;
+        }
+        #hud.campaign-hud #magnet-timer { color:#e6bcf5; }
+        body.touch-solo #hud:not(.campaign-hud) { display:none !important; }
+        body.touch-solo #hud.campaign-hud {
+            top:calc(max(8px,env(safe-area-inset-top)) + 52px);
+            width:max-content; max-width:calc(100vw - 24px);
+            padding:7px 13px; gap:16px; border:1px solid rgba(215,230,220,.45);
+            background:rgba(20,33,45,.88); border-radius:12px;
+            font-size:15px; white-space:nowrap; line-height:1.15;
+        }
+        body.touch-solo #hud.campaign-hud .hud-player { display:none !important; }
+        body.touch-solo #hud.campaign-hud .mode { font-size:11px; color:#d5dde3; margin-top:3px; }
+        body.touch-solo #hud.campaign-hud #campaign-timer,
+        body.touch-solo #hud.campaign-hud #magnet-timer { font-size:18px; }
         body.touch-solo #msg { font-size:clamp(26px,7vw,42px); width:90%; }
         body.touch-solo #msg .sub { font-size:clamp(14px,4vw,22px); }
         #touch-notice {
@@ -335,12 +350,16 @@
     </div>
     <button id="game-menu-btn" type="button" hidden onclick="returnToMenu()" aria-label="В меню"><span class="desktop-menu-label">← Меню</span><span class="mobile-menu-icon" aria-hidden="true">‹</span></button>
     <div id="hud" hidden>
-        <div>
+        <div class="hud-player">
             <span class="p1">🟢 <span class="word" id="p1-word">—</span></span>
             <div class="mode" id="mode-label">Режим: собрать слово</div>
         </div>
-        <div>
+        <div class="hud-player">
             <span class="p2">🔵 <span class="word" id="p2-word">—</span></span>
+        </div>
+        <div id="campaign-clock" hidden>
+            <span id="campaign-timer">0:00</span>
+            <div class="mode">Общее время</div>
         </div>
         <div>
             🧲 <span class="magnet-timer" id="magnet-timer">--:--</span>
@@ -459,7 +478,10 @@
         function syncTouchUI(){
             const mobile=mobileSolo(),allowed=touchPlayable();
             document.body?.classList.toggle('touch-solo',mobile);
-            document.getElementById('hud').hidden=screen!=='playing'||mobile;
+            const campaignHud=screen==='playing'&&!!campaign,hud=document.getElementById('hud');
+            hud.classList.toggle('campaign-hud',campaignHud);
+            hud.hidden=screen!=='playing'||(mobile&&!campaignHud);
+            document.getElementById('campaign-clock').hidden=!campaignHud;
             document.getElementById('touch-fullscreen-btn').hidden=!mobile;
             document.getElementById('touch-pad').hidden=!allowed||stick.id===null;
             document.getElementById('touch-hint').hidden=!allowed||touchHintSeen;
@@ -1314,11 +1336,18 @@ function bankValidation(list){
         }
 
         let hudSignature='';
+        function formatClockSeconds(seconds){
+            return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+        }
         function updateHUD() {
-            if(mobileSolo()){hudSignature='';return;}
-            const signature=JSON.stringify([mode,playerCount,Math.ceil(magnetTimer/60),...players.map((p,i)=>[maskedWord(i),collected[i].length])]);
+            const mobile=mobileSolo(),elapsed=campaign?Math.floor(campaign.ticks/60):null,secs=Math.ceil(magnetTimer/60);
+            if(mobile&&!campaign){hudSignature='';return;}
+            const signature=JSON.stringify([mode,playerCount,mobile,elapsed,secs,...(mobile?[]:players.map((p,i)=>[maskedWord(i),collected[i].length]))]);
             if(signature===hudSignature)return;
             hudSignature=signature;
+            document.getElementById('magnet-timer').textContent=formatClockSeconds(secs);
+            if(elapsed!==null)document.getElementById('campaign-timer').textContent=formatClockSeconds(elapsed);
+            if(mobile)return;
             for(let i=0;i<playerCount;i++){
                 const el=document.getElementById('p'+(i+1)+'-word');
                 el.parentElement.parentElement.style.display='';
@@ -1338,8 +1367,6 @@ function bankValidation(list){
                 }
             }
             if(playerCount===1)document.getElementById('p2-word').parentElement.parentElement.style.display='none';
-            const secs=Math.ceil(magnetTimer/60);
-            document.getElementById('magnet-timer').textContent=Math.floor(secs/60)+':'+(secs%60).toString().padStart(2,'0');
             document.getElementById('mode-label').textContent='Режим: '+(mode==='collect'?'собрать слово':'вставить букву')+' | Игроков: '+playerCount;
         }
 

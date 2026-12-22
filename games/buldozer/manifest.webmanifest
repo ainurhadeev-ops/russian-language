@@ -1,6 +1,6 @@
 {
-  "name": "Бульдозер-словесник",
-  "short_name": "Бульдозер",
+  "name": "Букводозер",
+  "short_name": "Букводозер",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

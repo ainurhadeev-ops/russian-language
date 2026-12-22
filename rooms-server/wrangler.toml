@@ -1,0 +1,12 @@
+name = "comma-wars-rooms"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "RoomLobby"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomLobby"]

@@ -75,6 +75,9 @@
     .lobby-panel{padding:18px;gap:10px;}
     .cw-button,.cw-link{padding:12px;font-size:16px}
   }
+  .room-input{width:100%;border:1px solid #62748c;border-radius:8px;padding:10px;background:#101620;color:#f0f3f5;font:16px Arial;min-height:44px}
+  .room-player{display:flex;justify-content:space-between;align-items:center;text-align:left;border-bottom:1px solid #554d3e;padding:9px 5px}
+  .room-player small{color:#d8b77c}
   .net-code{width:100%;min-height:84px;resize:vertical;border:1px solid #62748c;border-radius:8px;padding:10px;background:#101620;color:#f0f3f5;font:13px monospace}
   .net-status{min-height:24px;color:#ffdc91!important;font-size:14px}
   .net-label{color:#d9dce4;font-size:14px;text-align:left;font-weight:bold}
@@ -99,9 +102,35 @@
   <section class="lobby-panel" id="main-menu"><h1>Comma Wars! — Дуэль запятыми</h1>
     <button class="cw-button cw-primary" id="solo-btn">Одиночная игра</button>
     <button class="cw-button" id="duel-btn">Игра вдвоём</button>
-    <button class="cw-button" id="online-btn">Онлайн-дуэль <small>Два компьютера</small></button>
+    <button class="cw-button" id="online-btn" hidden>Онлайн-дуэль <small>Два компьютера</small></button>
+    <button class="cw-button" id="room-btn">Комната</button>
     <button class="cw-button cw-secondary" id="settings-btn">Настройки</button>
     <a class="cw-link cw-secondary" href="../../#/games">← Все игры</a>
+  </section>
+  <section class="lobby-panel" id="room-menu" hidden><h2>Комната</h2>
+    <p id="room-connect-status" role="status"></p>
+    <label class="net-label" for="room-name">Название комнаты</label><input id="room-name" class="room-input" maxlength="48" autocomplete="off">
+    <label class="net-label" for="room-pass">Пароль комнаты</label><input id="room-pass" class="room-input" type="password" maxlength="96" autocomplete="off">
+    <label class="net-label" for="room-nick">Игровой псевдоним</label><input id="room-nick" class="room-input" maxlength="24" placeholder="Например, Синий рыцарь" autocomplete="off">
+    <button class="cw-button cw-primary" id="room-enter">Войти</button>
+    <button class="cw-button cw-secondary" id="room-admin">Администратор</button>
+    <button class="cw-button cw-secondary" id="room-back">← В меню</button>
+  </section>
+  <section class="lobby-panel" id="room-admin-menu" hidden><h2>Создание комнаты</h2>
+    <label class="net-label" for="admin-key">Ключ администратора</label><input id="admin-key" type="password" class="room-input" autocomplete="off">
+    <label class="net-label" for="admin-room-name">Название</label><input id="admin-room-name" class="room-input" maxlength="48">
+    <label class="net-label" for="admin-room-password">Пароль для игроков</label><input id="admin-room-password" type="password" class="room-input" maxlength="96" autocomplete="off">
+    <label class="net-label" for="admin-room-bank">Банк предложений</label><select id="admin-room-bank" class="room-input"></select>
+    <button class="cw-button cw-primary" id="room-create">Создать комнату</button>
+    <p id="room-admin-status" role="status"></p>
+    <button class="cw-button cw-secondary" id="room-admin-back">← Назад</button>
+  </section>
+  <section class="lobby-panel" id="room-lobby" hidden><h2 id="room-title">Комната</h2>
+    <p id="room-status" role="status"></p>
+    <div class="cw-bank-list" id="room-players"></div>
+    <button class="cw-button cw-primary" id="room-find">Найти соперника</button>
+    <button class="cw-button cw-secondary" id="room-cancel" hidden>Отменить поиск</button>
+    <button class="cw-button cw-secondary" id="room-leave">← Выйти из комнаты</button>
   </section>
   <section class="lobby-panel" id="online-menu" hidden><h2>Онлайн-дуэль</h2>
     <p>Передайте друг другу два кода через личные сообщения.</p>
@@ -166,6 +195,7 @@
     <button class="cw-button cw-secondary" id="result-main">← Главное меню</button>
   </section>
 </main>
+<script src="./rooms-config.js?v=1"></script>
 <script src="./online.js?v=1"></script>
 <script>
 /* БАНКИ ПРЕДЛОЖЕНИЙ — статические данные GitHub Pages */
@@ -1707,16 +1737,16 @@ for(const id of [1,2]){
   $('p'+id+'next').addEventListener('click',()=>{const p=id===1?p1:p2;if(allowed(p))localNext(p);});
 }
 
-const pages=['main-menu','bank-menu','difficulty-menu','menu-settings','banks-settings','pause-menu','result-menu','online-menu','online-host','online-guest','online-lost'];
+const pages=['main-menu','bank-menu','difficulty-menu','menu-settings','banks-settings','pause-menu','result-menu','online-menu','online-host','online-guest','online-lost','room-menu','room-admin-menu','room-lobby'];
 function showPage(id){
-  if(id==='main-menu'&&netPeer)netClose();
+  if(id==='main-menu'){if(netPeer)netClose();if(roomSocket)roomDisconnect();}
   resetGameClock();
   screen=id;
   $('lobby').hidden=false;$('lobby').classList.toggle('main-screen',id==='main-menu');
   $('game').hidden=true;$('game').classList.remove('active');
   for(const page of pages)$(page).hidden=page!==id;
   if(id==='bank-menu')renderBankMenu();
-  if(id==='result-menu'){$('result-restart').disabled=gameMode==='online'&&netRole==='guest';$('result-restart').textContent=gameMode==='online'&&netRole==='guest'?'Ждём нового раунда от друга':'Играть ещё';}
+  if(id==='result-menu'){$('result-restart').disabled=gameMode==='online'&&netRole==='guest';$('result-restart').textContent=gameMode==='online'&&netRole==='guest'?'Ждём нового раунда от друга':'Играть ещё';$('result-main').textContent=roomSocket?'← В комнату':'← Главное меню';}
   if(id==='banks-settings')renderPublishedBanks();
   if(id==='difficulty-menu')renderDifficulty();
   if(id==='main-menu'||id==='pause-menu'||id==='result-menu')pauseMusic();
@@ -1898,16 +1928,17 @@ function netClose(){
   const peer=netPeer;netPeer=null;
   if(peer){peer.send({type:'bye'},true);peer.close();}
   netRole=null;netRound=0;netBlend=[];netSoundQueue=[];gameOver=true;
+  if(roomMatch)roomRelease();
   gameMode='solo';
 }
 function netFailed(message){
-  netClose();$('net-lost-message').textContent=message;pauseMusic();showPage('online-lost');
+  netClose();pauseMusic();if(roomSocket?.readyState===WebSocket.OPEN){roomReturn(message);return;}$('net-lost-message').textContent=message;showPage('online-lost');
 }
 function netLeave(){
-  if(confirm('Выйти из онлайн-матча? Вторая сторона тоже завершит игру.')){netClose();showPage('main-menu');}
+  if(confirm('Выйти из онлайн-матча? Вторая сторона тоже завершит игру.')){netClose();if(roomSocket?.readyState===WebSocket.OPEN)roomReturn('Матч завершён.');else showPage('main-menu');}
 }
 function netStatus(text){
-  $('net-host-status').textContent=text;$('net-guest-status').textContent=text;
+  $('net-host-status').textContent=text;$('net-guest-status').textContent=text;if(roomMatch)$('room-status').textContent=text;
 }
 function netNewPeer(role){
   if(netPeer){const previous=netPeer;netPeer=null;previous.close();}
@@ -1917,7 +1948,7 @@ function netNewPeer(role){
   peer=new window.CommaPeer({
     status:t=>{if(netPeer===peer)netStatus(t);},
     fail:t=>{if(netPeer===peer)netFailed(t);},
-    open:()=>{if(netPeer===peer){netStatus('Связь установлена!');if(role==='host')startGame();}},
+    open:()=>{if(netPeer===peer){netStatus('Связь установлена!');clearTimeout(roomSignalTimer);if(role==='host')startGame();}},
     message:m=>{if(netPeer===peer)netReceive(m);}
   });
   netPeer=peer;return peer;
@@ -1968,6 +1999,140 @@ $('net-accept').onclick=netJoin;$('net-connect').onclick=netConnect;
 $('net-copy-offer').onclick=()=>netCopy('net-offer');$('net-copy-answer').onclick=()=>netCopy('net-answer');
 document.querySelectorAll('[data-net-back]').forEach(el=>el.onclick=()=>{netClose();showPage('main-menu');});
 window.addEventListener('pagehide',()=>{if(netPeer)netClose();});
+
+
+/* Password-gated rooms. The service URL is public; credentials are not stored in GitHub. */
+let roomSocket=null,roomMatch=null,roomPlayers=[],roomSelf=null,roomWaiting=false,roomName='',roomSignalTimer=null;
+function roomUrl(){
+  try{const u=new URL(window.COMMA_ROOMS_URL);if(u.protocol==='https:'&&u.pathname==='/'&&!u.username&&!u.password&&!u.search&&!u.hash)return u.origin;}catch{}
+  return '';
+}
+function roomSend(value){
+  if(roomSocket?.readyState!==WebSocket.OPEN)return false;
+  try{roomSocket.send(JSON.stringify(value));return true;}catch{return false;}
+}
+function roomRelease(){
+  const match=roomMatch;roomMatch=null;clearTimeout(roomSignalTimer);
+  if(match)roomSend({type:'release',match});
+  roomWaiting=false;
+}
+function roomDisconnect(){
+  const socket=roomSocket;roomRelease();roomSocket=null;roomSelf=null;roomPlayers=[];roomName='';
+  if(socket)try{socket.close();}catch{}
+}
+function roomRender(){
+  const list=$('room-players');list.replaceChildren();
+  for(const p of roomPlayers){
+    const row=document.createElement('div');row.className='room-player';
+    const name=document.createElement('span');name.textContent=p.nick+(p.id===roomSelf?' (ты)':'');
+    const status=document.createElement('small');status.textContent=p.busy?'В бою':p.waiting?'Ищет соперника':'Свободен';
+    row.append(name,status);list.appendChild(row);
+  }
+  $('room-find').disabled=!!roomMatch||roomWaiting;
+  $('room-cancel').hidden=!roomWaiting||!!roomMatch;
+}
+function roomReturn(message='Выбери «Найти соперника».'){
+  roomWaiting=false;$('room-title').textContent=roomName||'Комната';$('room-status').textContent=message;
+  showPage('room-lobby');roomRender();
+}
+function roomResetMatch(message){
+  if(netPeer)netClose();else roomRelease();
+  roomReturn(message);
+}
+async function roomMatchStart(m){
+  if(roomMatch||!m.match||!['host','guest'].includes(m.role))return;
+  roomMatch=m.match;roomWaiting=false;roomRender();
+  $('room-status').textContent='Соперник: '+String(m.rival||'Игрок')+'. Соединяемся…';
+  let peer;
+  try{
+    gameMode='online';selectedBank=bankSentences(m.bank).length?m.bank:'mix';
+    peer=netNewPeer(m.role);
+    // Bound a failed session, including peers that never return an offer.
+    const match=m.match;roomSignalTimer=setTimeout(()=>{if(roomMatch===match&&screen==='room-lobby')roomResetMatch('Не удалось соединиться напрямую. В этой сети может понадобиться TURN.');},55000);
+    if(m.role==='host'){
+      const code=await peer.offer();
+      if(netPeer===peer&&roomMatch===match&&!roomSend({type:'signal',match,code}))throw Error('Связь с комнатой потеряна.');
+    }
+  }catch(e){if(roomMatch===m.match)roomResetMatch(e.message||'Не удалось начать матч.');}
+}
+async function roomSignal(m){
+  const peer=netPeer,match=roomMatch;if(!peer||match!==m.match)return;
+  try{
+    if(netRole==='guest'){
+      const answer=await peer.answer(m.code);
+      if(netPeer===peer&&roomMatch===match&&!roomSend({type:'signal',match,code:answer}))throw Error('Связь с комнатой потеряна.');
+    }else if(netRole==='host')await peer.finish(m.code);
+  }catch(e){if(netPeer===peer&&roomMatch===match)roomResetMatch(e.message||'Не удалось установить связь.');}
+}
+function roomMessage(m){
+  if(!m||typeof m!=='object')return;
+  if(m.type==='joined'){
+    roomSelf=m.id;roomName=m.name;$('room-pass').value='';$('room-enter').disabled=false;
+    roomReturn();
+  }else if(m.type==='error'){
+    const el=roomSelf?$('room-status'):$('room-connect-status');el.textContent=m.message||'Ошибка сервиса.';
+    $('room-enter').disabled=false;
+  }else if(m.type==='lobby'&&Array.isArray(m.players)){
+    roomPlayers=m.players;roomRender();
+  }else if(m.type==='match')roomMatchStart(m);
+  else if(m.type==='signal')roomSignal(m);
+  else if(m.type==='released'&&roomMatch===m.match){roomMatch=null;clearTimeout(roomSignalTimer);if(netPeer)netClose();roomReturn('Соперник вышел. Можно найти нового.');}
+}
+function roomEnter(){
+  const url=roomUrl();if(!url){$('room-connect-status').textContent='Сервис комнат пока не подключён.';return;}
+  if(!banksReady){$('room-connect-status').textContent='Дождись загрузки банков предложений.';return;}
+  const room=$('room-name').value.trim(),password=$('room-pass').value,nick=$('room-nick').value.trim()||'Игрок '+Math.floor(1000+Math.random()*9000);
+  if(room.length<2||password.length<4||nick.length>24){$('room-connect-status').textContent='Укажи название, пароль и псевдоним.';return;}
+  roomDisconnect();$('room-enter').disabled=true;$('room-connect-status').textContent='Подключаемся…';
+  let ws;
+  try{
+    ws=new WebSocket(url.replace(/^https:/,'wss:')+'/ws');roomSocket=ws;
+    ws.onopen=()=>{if(roomSocket===ws)roomSend({type:'join',room,password,nick});};
+    ws.onmessage=e=>{if(roomSocket===ws)try{roomMessage(JSON.parse(e.data));}catch{}};
+    ws.onclose=()=>{if(roomSocket===ws){
+      const inRoom=!!roomSelf;roomSocket=null;roomMatch=null;roomSelf=null;clearTimeout(roomSignalTimer);if(netPeer)netClose();
+      $('room-enter').disabled=false;showPage('room-menu');
+      $('room-connect-status').textContent=inRoom?'Связь с комнатой потеряна. Войди снова.':'Не удалось подключиться к сервису комнат.';
+    }};
+    ws.onerror=()=>{if(roomSocket===ws)$('room-connect-status').textContent='Ошибка подключения. Проверь интернет.';};
+  }catch{$('room-enter').disabled=false;$('room-connect-status').textContent='Не удалось подключиться.';}
+}
+function roomOpen(){
+  showPage('room-menu');
+  const ready=!!roomUrl();$('room-enter').disabled=!ready;
+  $('room-connect-status').textContent=ready?'Введи название комнаты и пароль от учителя.':'Сервис комнат пока не подключён. После настройки здесь появится вход.';
+}
+function roomAdminOpen(){
+  const bankSelect=$('admin-room-bank');bankSelect.replaceChildren();
+  for(const b of [{id:'mix',name:'Микс всех банков'},...banks]){
+    const option=document.createElement('option');option.value=b.id;option.textContent=b.name;bankSelect.appendChild(option);
+  }
+  const ready=!!roomUrl();$('room-create').disabled=!ready;
+  $('room-admin-status').textContent=ready?'Пароль комнаты передай только участникам.':'Сначала необходимо подключить сервер комнат.';
+  showPage('room-admin-menu');
+}
+async function roomCreate(){
+  const url=roomUrl(),key=$('admin-key').value,name=$('admin-room-name').value.trim(),password=$('admin-room-password').value,bank=$('admin-room-bank').value||'mix';
+  if(!url||key.length<20||name.length<2||password.length<4){$('room-admin-status').textContent='Заполни ключ, название и пароль (не менее 4 символов).';return;}
+  $('room-create').disabled=true;$('room-admin-status').textContent='Создаём комнату…';
+  try{
+    const response=await fetch(url+'/rooms',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+      body:JSON.stringify({name,password,bank}),credentials:'omit',cache:'no-store'});
+    const data=await response.json();if(!response.ok)throw Error(data.error||'Ошибка создания комнаты.');
+    $('room-admin-status').textContent='Комната «'+data.name+'» создана. Передай ученикам название и пароль.';
+    $('admin-key').value='';$('admin-room-password').value='';
+    $('room-name').value=data.name;
+  }catch(e){$('room-admin-status').textContent=e.message||'Не удалось создать комнату.';}
+  finally{$('room-create').disabled=false;}
+}
+$('room-btn').onclick=roomOpen;$('room-enter').onclick=roomEnter;$('room-admin').onclick=roomAdminOpen;$('room-create').onclick=roomCreate;
+$('room-back').onclick=()=>{roomDisconnect();showPage('main-menu');};
+$('room-admin-back').onclick=()=>{$('admin-key').value='';$('admin-room-password').value='';roomOpen();};
+$('room-find').onclick=()=>{if(roomSend({type:'queue'})){roomWaiting=true;$('room-status').textContent='Ждём свободного соперника…';roomRender();}};
+$('room-cancel').onclick=()=>{if(roomSend({type:'unqueue'})){roomWaiting=false;roomReturn('Поиск отменён.');}};
+$('room-leave').onclick=()=>{roomDisconnect();showPage('main-menu');};
+$('result-main').onclick=()=>{if(roomSocket?.readyState===WebSocket.OPEN){netClose();roomReturn('Матч завершён. Найди нового соперника.');}else{gameOver=true;showPage('main-menu');}};
+window.addEventListener('pagehide',()=>roomDisconnect());
 
 function fitScreen(){
   const g=$('game'),scale=Math.min(window.innerWidth/1920,window.innerHeight/1080);

@@ -75,6 +75,9 @@
     .lobby-panel{padding:18px;gap:10px;}
     .cw-button,.cw-link{padding:12px;font-size:16px}
   }
+  .net-code{width:100%;min-height:84px;resize:vertical;border:1px solid #62748c;border-radius:8px;padding:10px;background:#101620;color:#f0f3f5;font:13px monospace}
+  .net-status{min-height:24px;color:#ffdc91!important;font-size:14px}
+  .net-label{color:#d9dce4;font-size:14px;text-align:left;font-weight:bold}
 </style></head><body>
 <div id="game" hidden>
   <canvas id="cv" width="1920" height="1080" aria-label="Поле битвы"></canvas>
@@ -96,8 +99,40 @@
   <section class="lobby-panel" id="main-menu"><h1>Comma Wars! — Дуэль запятыми</h1>
     <button class="cw-button cw-primary" id="solo-btn">Одиночная игра</button>
     <button class="cw-button" id="duel-btn">Игра вдвоём</button>
+    <button class="cw-button" id="online-btn">Онлайн-дуэль <small>Два компьютера</small></button>
     <button class="cw-button cw-secondary" id="settings-btn">Настройки</button>
     <a class="cw-link cw-secondary" href="../../#/games">← Все игры</a>
+  </section>
+  <section class="lobby-panel" id="online-menu" hidden><h2>Онлайн-дуэль</h2>
+    <p>Передайте друг другу два кода через личные сообщения.</p>
+    <button class="cw-button cw-primary" id="online-create">Создать игру</button>
+    <button class="cw-button" id="online-join">Подключиться к другу</button>
+    <p>Только прямое соединение. Коды передавайте лично другу, не публикуйте их.</p>
+    <button class="cw-button cw-secondary" data-net-back>← В меню</button>
+  </section>
+  <section class="lobby-panel" id="online-host" hidden><h2>Создать игру</h2>
+    <p>1. Отправь свой код другу.</p>
+    <textarea id="net-offer" class="net-code" readonly aria-label="Код приглашения" placeholder="Создаём код…"></textarea>
+    <button class="cw-button" id="net-copy-offer" disabled>Скопировать код</button>
+    <label class="net-label" for="net-response">2. Вставь ответный код друга</label>
+    <textarea id="net-response" class="net-code" placeholder="CW1.…"></textarea>
+    <button class="cw-button cw-primary" id="net-connect" disabled>Начать игру</button>
+    <p class="net-status" id="net-host-status" role="status">Подготовка соединения…</p>
+    <button class="cw-button cw-secondary" data-net-back>← Отмена</button>
+  </section>
+  <section class="lobby-panel" id="online-guest" hidden><h2>Подключиться к другу</h2>
+    <label class="net-label" for="net-invite">1. Вставь код приглашения</label>
+    <textarea id="net-invite" class="net-code" placeholder="CW1.…"></textarea>
+    <button class="cw-button cw-primary" id="net-accept">Получить ответный код</button>
+    <label class="net-label" for="net-answer">2. Отправь ответ другу</label>
+    <textarea id="net-answer" class="net-code" readonly placeholder="Ответ появится здесь"></textarea>
+    <button class="cw-button" id="net-copy-answer" disabled>Скопировать ответ</button>
+    <p class="net-status" id="net-guest-status" role="status">Ждём код приглашения.</p>
+    <button class="cw-button cw-secondary" data-net-back>← Отмена</button>
+  </section>
+  <section class="lobby-panel" id="online-lost" hidden><h2>Соединение прервано</h2>
+    <p id="net-lost-message"></p>
+    <button class="cw-button" data-net-back>← Главное меню</button>
   </section>
   <section class="lobby-panel" id="bank-menu" hidden><h2>Выбери банк предложений</h2>
     <div id="bank-choices" class="cw-bank-list"></div><p id="bank-status" role="status">Загрузка банков…</p>
@@ -131,6 +166,7 @@
     <button class="cw-button cw-secondary" id="result-main">← Главное меню</button>
   </section>
 </main>
+<script src="./online.js?v=1"></script>
 <script>
 /* БАНКИ ПРЕДЛОЖЕНИЙ — статические данные GitHub Pages */
 let SENTENCES=[];
@@ -144,6 +180,7 @@ const ROUND_DIFFICULTIES=[
   {name:'Очень сложный',step:.23,accuracy:.98,falsePositive:.01}
 ];
 let botWait=0,botStep=0;
+let netRole=null,netPeer=null,netRound=0,netUnitId=0,netLastSend=0,netSoundQueue=[],netBlend=[],netLastFrame=0,netLastRemoteAction=0;
 function normalizeSentence(raw){return raw.normalize('NFC').replace(/\s+/gu,' ').replace(/\s+,/gu,',').trim();}
 function validateBanks(value){
   if(!Array.isArray(value)||!value.length||value.length>60)return 'Нужно от 1 до 60 банков.';
@@ -263,22 +300,26 @@ function throttle(key, ms){
 }
 function sfxArcherShot(){
   if (!throttle('shot', 80)) return;
+  netSound('shot');
   playTone(900, 0.12, 'triangle', 0.08, 400);
   playNoise(0.08, 0.05, 2500, 'highpass');
 }
 function sfxArrowHit(){
   if (!throttle('arrowhit', 60)) return;
+  netSound('arrowhit');
   playTone(600, 0.08, 'square', 0.06, 300);
   playNoise(0.1, 0.07, 1200, 'highpass');
 }
 function sfxSwordHit(){
   if (!throttle('sword', 50)) return;
+  netSound('sword');
   playNoise(0.06, 0.14, 4000, 'highpass');
   playTone(2200, 0.05, 'square', 0.09, 1200);
   playTone(3400, 0.03, 'sawtooth', 0.06, 2000);
 }
 function sfxSoldierDeath(){
   if (!throttle('death', 120)) return;
+  netSound('death');
   if (!soundEnabled || !audioCtx) return;
   const t = audioCtx.currentTime;
   const osc = audioCtx.createOscillator();
@@ -300,11 +341,13 @@ function sfxSoldierDeath(){
 }
 function sfxFortHit(){
   if (!throttle('forthit', 150)) return;
+  netSound('forthit');
   playTone(90, 0.3, 'sine', 0.18, 50);
   playNoise(0.12, 0.08, 400, 'lowpass');
 }
 function sfxSpawn(){
   if (!throttle('spawn', 250)) return;
+  netSound('spawn');
   if (!soundEnabled || !audioCtx) return;
   playTone(300, 0.08, 'sawtooth', 0.08, 280);
   setTimeout(() => { playNoise(0.04, 0.05, 800, 'lowpass'); }, 5);
@@ -314,6 +357,7 @@ function sfxSpawn(){
   }, 110);
 }
 function sfxArcherFall(){
+  netSound('archerfall');
   playTone(700, 0.5, 'sine', 0.1, 120);
   playNoise(0.3, 0.06, 600, 'lowpass');
 }
@@ -326,6 +370,7 @@ function sfxLose(){
 /* Звук дракона: рёв (низкий гул + шум) и шипение огня */
 function sfxDragonRoar(){
   if (!throttle('roar', 2000)) return;
+  netSound('roar');
   if (!soundEnabled || !audioCtx) return;
   const t = audioCtx.currentTime;
   const osc = audioCtx.createOscillator();
@@ -349,6 +394,7 @@ function sfxDragonRoar(){
 function sfxFireLoop(){
   // периодическое шипение, пока дракон дышит огнём
   if (!throttle('fire', 180)) return;
+  netSound('fire');
   playNoise(0.22, 0.06, 1800, 'bandpass');
   playTone(180, 0.15, 'sawtooth', 0.03, 120);
 }
@@ -442,7 +488,7 @@ function randomParsed(player){
 function loadSentence(player){
   const parsed=randomParsed(player);
   if(!parsed){player.parsed=null;return;}
-  player.parsed=parsed;player.placed=new Map();player.cursor=0;
+  player.parsed=parsed;player.placed=new Map();player.cursor=0;player.questionId=(player.questionId||0)+1;
   if(player.id===2){botStep=0;botWait=ROUND_DIFFICULTIES[difficulty-1].step*1.7;}
   renderSentence(player);
 }
@@ -613,7 +659,7 @@ function updateFireParticles(dt){
 function spawnSoldier(owner){
   const dir = owner.id === 1 ? 1 : -1;
   owner.soldiers.push({
-    x: owner.fortX + dir * 95,
+    netId: ++netUnitId, x: owner.fortX + dir * 95,
     y: owner.fortY + (Math.random()*90 - 45),
     hp: SOLDIER_HP, dir, owner: owner.id, cooldown: 0, dead: false,
     animTime: Math.random() * 10, state: 'run', hitFlash: 0,
@@ -783,11 +829,26 @@ function advanceGameClock(now, isActive, tick){
 document.addEventListener('visibilitychange', resetGameClock);
 let simulationTime = 0;
 function loop(now){
-  advanceGameClock(now, () => screen === 'game' && !gameOver, dt => {
-    simulationTime += SIM_STEP_MS;
-    update(dt);
-  });
-  if(screen==='game')draw(simulationTime);
+  if(gameMode==='online'&&netRole==='guest'){
+    if(screen==='game'&&!gameOver&&p1&&p2){
+      const dt=Math.min(.05,Math.max(0,(now-netLastFrame)/1000));
+      updateBackground(dt);
+      netRender(now);
+      draw(simulationTime);
+    }
+    netLastFrame=now;
+  }else{
+    advanceGameClock(now, () => screen === 'game' && !gameOver, dt => {
+      simulationTime += SIM_STEP_MS;
+      update(dt);
+    });
+    if(screen==='game'){
+      draw(simulationTime);
+      if(gameMode==='online'&&netRole==='host'&&now-netLastSend>=83){
+        netLastSend=now;netSendState('state');
+      }
+    }
+  }
   requestAnimationFrame(loop);
 }
 function update(dt){
@@ -801,6 +862,7 @@ function update(dt){
     const blue=p2.hp<=0;
     document.getElementById('result-title').textContent=blue?(gameMode==='solo'?'Ты победил!':'Победил Синий Король!'):(gameMode==='solo'?'Победил бот':'Победил Красный Король!');
     if(blue)sfxWin();else sfxLose();
+    if(gameMode==='online'&&netRole==='host')netSendState('end',true);
     showPage('result-menu');
   }
 }
@@ -1612,7 +1674,7 @@ function drawHPBar(player){
 
 /* УПРАВЛЕНИЕ: клавиши, выбор позиции кликом и кнопки. */
 function $(id){return document.getElementById(id);}
-function allowed(player){return screen==='game'&&!gameOver&&player&&(player.id===1||gameMode==='duel');}
+function allowed(player){return screen==='game'&&!gameOver&&player&&(gameMode==='online'?player.id===(netRole==='guest'?2:1):(player.id===1||gameMode==='duel'));}
 function moveCursor(player,delta){
   if(!allowed(player)||!player.parsed)return;
   const n=player.parsed.slots.length;if(!n)return;
@@ -1621,15 +1683,17 @@ function moveCursor(player,delta){
 document.addEventListener('keydown',e=>{
   if(e.target?.matches?.('input,textarea,select'))return;
   if(e.code==='Escape'){
-    if(screen==='game'){showPage('pause-menu');e.preventDefault();}
+    if(screen==='game'){if(gameMode==='online')netLeave();else showPage('pause-menu');e.preventDefault();}
     else if(screen==='pause-menu'){resumeGame();e.preventDefault();}
     return;
   }
-  if(screen==='result-menu'&&e.code==='KeyR'){startGame();return;}
+  if(screen==='result-menu'&&e.code==='KeyR'){if(gameMode!=='online'||netRole==='host')startGame();return;}
   if(screen!=='game'||gameOver||e.repeat)return;
   if(e.code==='KeyM'){soundEnabled=!soundEnabled;syncSound();return;}
-  const controls={KeyA:()=>moveCursor(p1,-1),KeyD:()=>moveCursor(p1,1),
-    KeyW:()=>placeComma(p1,p2),KeyS:()=>nextSentence(p1)};
+  const local=gameMode==='online'&&netRole==='guest'?p2:p1;
+  const controls={KeyA:()=>moveCursor(local,-1),KeyD:()=>moveCursor(local,1),
+    KeyW:()=>localComma(local),KeyS:()=>localNext(local)};
+  if(gameMode==='online')Object.assign(controls,{ArrowLeft:()=>moveCursor(local,-1),ArrowRight:()=>moveCursor(local,1),ArrowUp:()=>localComma(local),ArrowDown:()=>localNext(local)});
   if(gameMode==='duel')Object.assign(controls,{ArrowLeft:()=>moveCursor(p2,-1),ArrowRight:()=>moveCursor(p2,1),ArrowUp:()=>placeComma(p2,p1),ArrowDown:()=>nextSentence(p2)});
   if(controls[e.code]){e.preventDefault();controls[e.code]();}
 });
@@ -1639,18 +1703,20 @@ for(const id of [1,2]){
     if(!allowed(player)||!slot)return;
     const index=Number(slot.dataset.slot);if(index>=0&&index<player.parsed.slots.length){player.cursor=index;renderSentence(player);}
   });
-  $('p'+id+'comma').addEventListener('click',()=>{const p=id===1?p1:p2;if(allowed(p))placeComma(p,id===1?p2:p1);});
-  $('p'+id+'next').addEventListener('click',()=>{const p=id===1?p1:p2;if(allowed(p))nextSentence(p);});
+  $('p'+id+'comma').addEventListener('click',()=>{const p=id===1?p1:p2;if(allowed(p))localComma(p);});
+  $('p'+id+'next').addEventListener('click',()=>{const p=id===1?p1:p2;if(allowed(p))localNext(p);});
 }
 
-const pages=['main-menu','bank-menu','difficulty-menu','menu-settings','banks-settings','pause-menu','result-menu'];
+const pages=['main-menu','bank-menu','difficulty-menu','menu-settings','banks-settings','pause-menu','result-menu','online-menu','online-host','online-guest','online-lost'];
 function showPage(id){
+  if(id==='main-menu'&&netPeer)netClose();
   resetGameClock();
   screen=id;
   $('lobby').hidden=false;$('lobby').classList.toggle('main-screen',id==='main-menu');
   $('game').hidden=true;$('game').classList.remove('active');
   for(const page of pages)$(page).hidden=page!==id;
   if(id==='bank-menu')renderBankMenu();
+  if(id==='result-menu'){$('result-restart').disabled=gameMode==='online'&&netRole==='guest';$('result-restart').textContent=gameMode==='online'&&netRole==='guest'?'Ждём нового раунда от друга':'Играть ещё';}
   if(id==='banks-settings')renderPublishedBanks();
   if(id==='difficulty-menu')renderDifficulty();
   if(id==='main-menu'||id==='pause-menu'||id==='result-menu')pauseMusic();
@@ -1670,7 +1736,7 @@ function renderBankMenu(){
   for(const bank of [{id:'mix',name:'Микс всех банков',sentences:bankSentences('mix')},...banks]){
     const button=document.createElement('button');button.type='button';button.className='cw-button';button.textContent=bank.name;
     const count=document.createElement('small');count.textContent=taskCount(bank.sentences.length);button.appendChild(count);
-    button.onclick=()=>{selectedBank=bank.id;if(gameMode==='solo')showPage('difficulty-menu');else startGame();};
+    button.onclick=()=>{selectedBank=bank.id;if(gameMode==='solo')showPage('difficulty-menu');else if(gameMode==='online')netHost();else startGame();};
     list.appendChild(button);
   }
 }
@@ -1691,7 +1757,8 @@ function renderDifficulty(){
   });
 }
 function startGame(){
-  if(!banksReady)return;
+  if(!banksReady||gameMode==='online'&&(netRole!=='host'||!netPeer||netPeer.channel?.readyState!=='open'))return;
+  if(gameMode==='online'){netRound++;netUnitId=0;netSoundQueue=[];netLastSend=0;netLastRemoteAction=0;}
   SENTENCES=bankSentences(selectedBank);if(!SENTENCES.length){showPage('bank-menu');return;}
   simulationTime=0;
   p1=makePlayer(1);p2=makePlayer(2);gameOver=false;particles.length=0;fireParticles.length=0;corpses=[];arrows=[];dragons=[];
@@ -1700,7 +1767,9 @@ function startGame(){
   $('p2label').textContent=gameMode==='solo'?'КРАСНЫЙ КОРОЛЬ — БОТ · '+difficulty:'КРАСНЫЙ КОРОЛЬ — СТРЕЛКИ';
   $('p2hint').textContent=gameMode==='solo'?'Бот расставляет запятые самостоятельно.':'←/→ — двигать · ↑ — поставить запятую · ↓ — следующее';
   $('p2actions').hidden=gameMode==='solo';$('p2panel').classList.toggle('bot',gameMode==='solo');
+  if(gameMode==='online')netLabels();else { $('settingsBtn').textContent='⚙ Меню';$('p1panel').classList.remove('bot');$('p1panel').querySelector('.hint').textContent='A/D — двигать · W — поставить запятую · S — следующее';$('p1actions').hidden=false; }
   showGame();draw(simulationTime);
+  if(gameMode==='online')netSendState('start',true);
 }
 function syncSound(){
   document.querySelectorAll('.sound-toggle').forEach(el=>el.checked=soundEnabled);
@@ -1717,8 +1786,188 @@ $('settings-back').onclick=$('bank-back').onclick=$('pause-main').onclick=$('res
 $('difficulty-back').onclick=()=>showPage('bank-menu');
 $('bank-retry').onclick=loadBanks;
 $('start-solo').onclick=$('restart-btn').onclick=$('result-restart').onclick=startGame;
-$('settingsBtn').onclick=()=>{if(screen==='game')showPage('pause-menu');};
+$('settingsBtn').onclick=()=>{if(screen==='game'){if(gameMode==='online')netLeave();else showPage('pause-menu');}};
 $('resume-btn').onclick=resumeGame;
+
+
+/* Online test mode: the blue player hosts the simulation; only commands travel to the host. */
+function netSound(name){
+  if(gameMode==='online'&&netRole==='host'&&netSoundQueue.length<60)netSoundQueue.push(name);
+}
+function netPlaySounds(list){
+  const sounds={shot:sfxArcherShot,arrowhit:sfxArrowHit,sword:sfxSwordHit,death:sfxSoldierDeath,
+    forthit:sfxFortHit,spawn:sfxSpawn,archerfall:sfxArcherFall,roar:sfxDragonRoar,fire:sfxFireLoop};
+  for(const name of (Array.isArray(list)?list.slice(0,60):[]))if(Object.hasOwn(sounds,name))sounds[name]();
+}
+function netViewPlayer(p){
+  return {id:p.id,fortX:p.fortX,fortY:p.fortY,hp:p.hp,balconyX:p.balconyX,balconyY:p.balconyY,
+    archerState:p.archerState,archer:p.archer,soldiers:p.soldiers,questionId:p.questionId,
+    words:p.parsed?.words||[],placed:[...p.placed],cursor:p.cursor,combo:p.combo};
+}
+function netSendState(type='state',priority=false){
+  if(!netPeer||netRole!=='host'||!p1||!p2)return;
+  // No deck or answer key is sent to the other player. Effects are visual-only and capped.
+  const sent=netPeer.send({type,round:netRound,time:simulationTime,players:[netViewPlayer(p1),netViewPlayer(p2)],
+    corpses:corpses.slice(-160),arrows:arrows.slice(-120).map(({targetSoldier,...a})=>a),dragons,
+    particles:particles.slice(-100),fire:fireParticles.slice(-70),sounds:netSoundQueue.slice()},priority);
+  if(sent)netSoundQueue=[];
+  else if(priority)netFailed('Не удалось передать состояние матча. Попробуйте подключиться заново.');
+}
+function netApplyPlayer(data,old,own){
+  const same=old?.questionId===data.questionId;
+  const cursor=own&&same?old.cursor:data.cursor;
+  const next={...data,cursor:Math.max(0,Math.min(data.words.length-2,cursor||0)),
+    parsed:{words:data.words,slots:Array.from({length:Math.max(0,data.words.length-1)},()=>({}))},placed:new Map(data.placed)};
+  const previous=new Map((old?.soldiers||[]).map(unit=>[unit.netId,unit]));
+  for(const unit of next.soldiers){
+    const from=previous.get(unit.netId);
+    if(from&&same){
+      const tx=unit.x,ty=unit.y;
+      unit.x=from.x;unit.y=from.y;
+      netBlend.push({unit,x:from.x,y:from.y,tx,ty});
+    }
+  }
+  return next;
+}
+let netBlendAt=0,netSnapshotTime=0;
+function netRender(now){
+  const fraction=Math.min(1,Math.max(0,(now-netBlendAt)/83));
+  for(const b of netBlend){b.unit.x=b.x+(b.tx-b.x)*fraction;b.unit.y=b.y+(b.ty-b.y)*fraction;}
+  simulationTime=netSnapshotTime+Math.min(83,Math.max(0,now-netBlendAt));
+}
+function netQuestionKey(p){return p?JSON.stringify([p.questionId,p.cursor,[...p.placed]]):'';}
+function netApplyState(m){
+  if(!Array.isArray(m.players)||m.players.length!==2||!m.players.every(p=>Array.isArray(p?.words)&&Array.isArray(p.placed)&&Array.isArray(p.soldiers)))return;
+  if(m.type==='start'){
+    if(m.round<=netRound)return;
+    netRound=m.round;gameOver=false;p1=null;p2=null;netLastFrame=performance.now();netBlend=[];
+  }else if(m.round!==netRound||gameOver)return;
+  const old1=netQuestionKey(p1),old2=netQuestionKey(p2);
+  netBlend=[];
+  p1=netApplyPlayer(m.players[0],p1,false);p2=netApplyPlayer(m.players[1],p2,true);
+  netBlendAt=performance.now();netSnapshotTime=m.time;simulationTime=m.time;
+  corpses=m.corpses||[];arrows=m.arrows||[];dragons=m.dragons||[];
+  particles.splice(0,particles.length,...(m.particles||[]));fireParticles.splice(0,fireParticles.length,...(m.fire||[]));
+  if(old1!==netQuestionKey(p1))renderSentence(p1);
+  if(old2!==netQuestionKey(p2))renderSentence(p2);
+  netPlaySounds(m.sounds);
+  if(m.type==='start'){netLabels();showGame();draw(simulationTime);}
+  if(m.type==='end'){
+    gameOver=true;
+    const won=p1.hp<=0;
+    $('result-title').textContent=won?'Ты победил!':'Победил Синий Король!';
+    if(won)sfxWin();else sfxLose();
+    showPage('result-menu');
+  }
+}
+function localComma(p){
+  if(!allowed(p)||!p.parsed)return;
+  if(gameMode==='online'&&netRole==='guest'){
+    if(!p.placed.has(p.cursor))netPeer?.send({type:'action',round:netRound,q:p.questionId,kind:'comma',index:p.cursor},true);
+  }else placeComma(p,p.id===1?p2:p1);
+}
+function localNext(p){
+  if(!allowed(p)||!p.parsed)return;
+  if(gameMode==='online'&&netRole==='guest')netPeer?.send({type:'action',round:netRound,q:p.questionId,kind:'next'},true);
+  else nextSentence(p);
+}
+function netReceive(m){
+  if(gameMode!=='online'||!m||typeof m!=='object')return;
+  if(m.type==='bye'){netFailed('Друг вышел из игры.');return;}
+  if(netRole==='guest'&&['start','state','end'].includes(m.type)){
+    netApplyState(m);return;
+  }
+  if(netRole!=='host'||m.type!=='action'||screen!=='game'||gameOver||m.round!==netRound||!p2?.parsed||m.q!==p2.questionId)return;
+  const now=performance.now();if(now-netLastRemoteAction<15)return;netLastRemoteAction=now;
+  if(m.kind==='comma'&&Number.isInteger(m.index)&&m.index>=0&&m.index<p2.parsed.slots.length){
+    p2.cursor=m.index;placeComma(p2,p1);
+  }else if(m.kind==='next')nextSentence(p2);
+}
+function netLabels(){
+  const guest=netRole==='guest';
+  $('p1label').textContent='СИНИЙ КОРОЛЬ — '+(guest?'ДРУГ':'ТЫ');
+  $('p2label').textContent='КРАСНЫЙ КОРОЛЬ — '+(guest?'ТЫ':'ДРУГ');
+  for(const id of [1,2]){
+    const own=id===(guest?2:1),panel=$('p'+id+'panel');
+    panel.classList.toggle('bot',!own);panel.querySelector('.hint').textContent=own?'A/D или ←/→ · W/↑ — запятая · S/↓ — следующее':'Онлайн-соперник';
+    $('p'+id+'actions').hidden=!own;
+  }
+  $('settingsBtn').textContent='← Выйти';
+}
+function netClose(){
+  const peer=netPeer;netPeer=null;
+  if(peer){peer.send({type:'bye'},true);peer.close();}
+  netRole=null;netRound=0;netBlend=[];netSoundQueue=[];gameOver=true;
+  gameMode='solo';
+}
+function netFailed(message){
+  netClose();$('net-lost-message').textContent=message;pauseMusic();showPage('online-lost');
+}
+function netLeave(){
+  if(confirm('Выйти из онлайн-матча? Вторая сторона тоже завершит игру.')){netClose();showPage('main-menu');}
+}
+function netStatus(text){
+  $('net-host-status').textContent=text;$('net-guest-status').textContent=text;
+}
+function netNewPeer(role){
+  if(netPeer){const previous=netPeer;netPeer=null;previous.close();}
+  netRole=role;netRound=0;gameMode='online';gameOver=true;
+  if(!window.CommaPeer)throw Error('Сетевой модуль не загрузился. Обнови страницу.');
+  let peer;
+  peer=new window.CommaPeer({
+    status:t=>{if(netPeer===peer)netStatus(t);},
+    fail:t=>{if(netPeer===peer)netFailed(t);},
+    open:()=>{if(netPeer===peer){netStatus('Связь установлена!');if(role==='host')startGame();}},
+    message:m=>{if(netPeer===peer)netReceive(m);}
+  });
+  netPeer=peer;return peer;
+}
+async function netHost(){
+  showPage('online-host');
+  $('net-offer').value='';$('net-response').value='';$('net-copy-offer').disabled=true;$('net-connect').disabled=true;
+  netStatus('Создаём код…');
+  let peer=null;
+  try{
+    peer=netNewPeer('host');const code=await peer.offer();
+    if(netPeer!==peer)return;
+    $('net-offer').value=code;$('net-copy-offer').disabled=false;$('net-connect').disabled=false;
+    netStatus('Отправь приглашение другу и дождись его ответа.');
+  }catch(e){if(!peer||netPeer===peer){if(peer)peer.close();netStatus(e.message||'Ошибка. Вернись в меню и попробуй снова.');}}
+}
+async function netJoin(){
+  const code=$('net-invite').value.trim();if(!code){netStatus('Вставь код приглашения.');return;}
+  $('net-accept').disabled=true;$('net-copy-answer').disabled=true;$('net-answer').value='';
+  netStatus('Готовим ответ…');
+  let peer=null;
+  try{
+    peer=netNewPeer('guest');const answer=await peer.answer(code);
+    if(netPeer!==peer)return;
+    $('net-answer').value=answer;$('net-copy-answer').disabled=false;
+    netStatus('Отправь ответ другу. Игра начнётся автоматически.');
+  }catch(e){if(!peer||netPeer===peer){if(peer)peer.close();netStatus(e.message||'Не удалось создать ответ.');}}
+  finally{if((!peer||netPeer===peer)&&!$('net-answer').value)$('net-accept').disabled=false;}
+}
+async function netConnect(){
+  const peer=netPeer;if(!peer||netRole!=='host')return;
+  $('net-connect').disabled=true;netStatus('Соединяемся…');
+  try{await peer.finish($('net-response').value);}
+  catch(e){if(netPeer===peer){netStatus(e.message||'Не удалось принять ответ.');$('net-connect').disabled=false;}}
+}
+async function netCopy(id){
+  const el=$(id);if(!el.value)return;
+  try{await navigator.clipboard.writeText(el.value);netStatus('Код скопирован. Отправь его другу.');}
+  catch{el.focus();el.select();netStatus('Выделен код. Скопируй его сочетанием Ctrl+C.');}
+}
+$('online-btn').onclick=()=>showPage('online-menu');
+$('online-create').onclick=()=>{gameMode='online';showPage('bank-menu');};
+$('online-join').onclick=()=>{
+  gameMode='online';$('net-invite').value='';$('net-answer').value='';$('net-accept').disabled=false;$('net-copy-answer').disabled=true;
+  showPage('online-guest');netStatus('Ждём код приглашения.');
+};
+$('net-accept').onclick=netJoin;$('net-connect').onclick=netConnect;
+$('net-copy-offer').onclick=()=>netCopy('net-offer');$('net-copy-answer').onclick=()=>netCopy('net-answer');
+document.querySelectorAll('[data-net-back]').forEach(el=>el.onclick=()=>{netClose();showPage('main-menu');});
+window.addEventListener('pagehide',()=>{if(netPeer)netClose();});
 
 function fitScreen(){
   const g=$('game'),scale=Math.min(window.innerWidth/1920,window.innerHeight/1080);

@@ -1,6 +1,6 @@
 # Cloudflare dashboard deploys this Worker from the repository root.
 # Only the room/signaling service is deployed; no static site assets.
-name = "comma-wars-rooms"
+name = "russian-language"
 main = "rooms-server/worker.mjs"
 compatibility_date = "2026-01-01"
 workers_dev = true

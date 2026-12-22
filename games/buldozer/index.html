@@ -360,7 +360,7 @@
             <section id="menu-settings" hidden>
                 <h2>Настройки</h2>
                 <fieldset class="audio-controls"><legend>Звук</legend>
-                    <label for="menu-music">Музыка<input id="menu-music" type="range" min="0" max="100" step="1" data-bukvo-volume="music" value="36"></label>
+                    <label for="menu-music">Музыка<input id="menu-music" type="range" min="0" max="100" step="1" data-bukvo-volume="music" value="18"></label>
                     <label for="menu-effects">Звуковые эффекты<input id="menu-effects" type="range" min="0" max="100" step="1" data-bukvo-volume="effects" value="72"></label>
                 </fieldset>
                 <div class="menu-actions"><button class="menu-button-row" type="button" onclick="showBanksSettings()">Банки слов<small>Список опубликованных банков</small></button></div>
@@ -413,7 +413,7 @@
         <div id="settings-content">
             <h2>Настройки игры</h2>
             <fieldset class="audio-controls"><legend>Звук</legend>
-                    <label for="game-music">Музыка<input id="game-music" type="range" min="0" max="100" step="1" data-bukvo-volume="music" value="36"></label>
+                    <label for="game-music">Музыка<input id="game-music" type="range" min="0" max="100" step="1" data-bukvo-volume="music" value="18"></label>
                     <label for="game-effects">Звуковые эффекты<input id="game-effects" type="range" min="0" max="100" step="1" data-bukvo-volume="effects" value="72"></label>
                 </fieldset>
             <div id="collect-options">
@@ -434,7 +434,7 @@
         </div>
     </div>
 
-    <script src="./audio.js?v=1"></script>
+    <script src="./audio.js?v=2"></script>
     <script>
         const canvas = document.getElementById('game');
         const ctx = canvas.getContext('2d');
@@ -2111,8 +2111,9 @@ function bankValidation(list){
 
         window.BukvoAudio?.bindControls();
         // A subsequent real interaction can unlock audio if a mobile browser blocked the first one.
-        document.addEventListener('pointerdown',()=>{if(gameIsActive())window.BukvoAudio?.unlock();},{passive:true});
-        document.addEventListener('keydown',()=>{if(gameIsActive())window.BukvoAudio?.unlock();});
+        document.addEventListener('pointerdown',()=>window.BukvoAudio?.unlock(),{passive:true});
+        document.addEventListener('click',()=>window.BukvoAudio?.unlock(),{passive:true});
+        document.addEventListener('keydown',e=>{if(!e.repeat)window.BukvoAudio?.unlock();});
         loadWordBank();
         loadInsertBanks();
         requestAnimationFrame(loop);

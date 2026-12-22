@@ -2,41 +2,44 @@
 (function(){
     'use strict';
     const clamp01=v=>Math.max(0,Math.min(1,Number(v)||0));
-    const key='bukvodozer-audio-v1';
-    let settings={music:.36,effects:.72};
+    const key='bukvodozer-audio-v2';
+    let settings={music:.18,effects:.72};
     try {
-        const saved=JSON.parse(localStorage.getItem(key)||'null');
+        const current=localStorage.getItem(key);
+        const saved=JSON.parse(current||localStorage.getItem('bukvodozer-audio-v1')||'null');
         if(saved){
-            if(Number.isFinite(saved.music))settings.music=clamp01(saved.music);
+            // Lower the previous saved music level once, keeping the effects and mute preference.
+            if(Number.isFinite(saved.music))settings.music=clamp01(saved.music*(current?1:.5));
             if(Number.isFinite(saved.effects))settings.effects=clamp01(saved.effects);
+            if(!current)localStorage.setItem(key,JSON.stringify(settings));
         }
     }catch{}
     let ctx=null,fxBus=null,musicBus=null,noise=null,media=null;
-    let active=false,unlocked=false,playingPromise=null,blocked=false;
+    let active=false,unlocked=false,playingPromise=null,blocked=false,pageOpen=true;
     const engines=[];
     const music=new Audio();
     music.preload='none';music.loop=true;music.volume=settings.music;music.src='./springy-gear.mp3';
-    function wanted(){return active&&unlocked&&settings.music>0&&!document.hidden;}
+    function wanted(){return pageOpen&&settings.music>0&&!document.hidden;}
     function smooth(param,value,seconds=.055){
         if(!ctx||!param)return;
         const t=ctx.currentTime;
         param.setTargetAtTime(value,t,seconds);
     }
-    function syncMusic(){
+    function syncMusic(force=false){
         if(!wanted()){
             if(!music.paused||playingPromise)music.pause();
             return;
         }
-        if(!music.paused||playingPromise||blocked)return;
+        if(!music.paused||(!force&&(playingPromise||blocked)))return;
         try{
             const pending=music.play();
             if(pending&&typeof pending.then==='function'){
                 playingPromise=pending;
                 pending.then(()=>{
-                    playingPromise=null;
+                    if(playingPromise===pending)playingPromise=null;
                     if(!wanted())music.pause();
                 },()=>{
-                    playingPromise=null;blocked=true;
+                    if(playingPromise===pending){playingPromise=null;blocked=true;}
                 });
             }
         }catch{blocked=true;}
@@ -78,11 +81,10 @@
     function unlock(){
         unlocked=true;blocked=false;
         if(settings.effects>0||settings.music>0)resume();
-        syncMusic();
+        syncMusic(true);
     }
     function start(){
         active=true;
-        try{music.currentTime=0;}catch{}
         unlock();
     }
     function engine(){
@@ -118,8 +120,7 @@
     function update(isActive,players=[]){
         const changed=active!==!!isActive;active=!!isActive;
         if(changed){
-            if(active&&unlocked){blocked=false;if(settings.effects>0||settings.music>0)resume();}
-            syncMusic();
+            if(active&&unlocked&&ctx?.state!=='running'&&(settings.effects>0||settings.music>0))resume();
         }
         if(!ctx)return;
         try{
@@ -186,7 +187,7 @@
             else music.volume=settings.music;
         }else if(fxBus)smooth(fxBus.gain,settings.effects);
         blocked=false;
-        if(active)unlock();
+        unlock();
         syncMusic();
         syncControls();
     }
@@ -202,10 +203,23 @@
         document.querySelectorAll('[data-bukvo-volume]').forEach(input=>{
             input.addEventListener('input',()=>setVolume(input.dataset.bukvoVolume,Number(input.value)/100));
         });
+        function silencePage(){
+            update(false);music.pause();
+            try{ctx?.suspend()?.catch(()=>{});}catch{}
+        }
+        function resumePage(){
+            if(document.hidden||!pageOpen)return;
+            blocked=false;
+            if(unlocked&&(settings.effects>0||settings.music>0))resume();
+            syncMusic();
+        }
         document.addEventListener('visibilitychange',()=>{
-            if(document.hidden){update(false);music.pause();try{ctx?.suspend()?.catch(()=>{});}catch{}}
+            if(document.hidden)silencePage();else resumePage();
         });
-        window.addEventListener('pagehide',()=>{update(false);music.pause();});
+        window.addEventListener('pagehide',()=>{pageOpen=false;silencePage();});
+        window.addEventListener('pageshow',()=>{pageOpen=true;resumePage();});
+        // Autoplay where permitted; otherwise the very first click/tap unlocks the soundtrack.
+        syncMusic();
     }
     window.BukvoAudio={start,unlock,update,effect,bindControls,setVolume};
 })();

@@ -1,0 +1,11 @@
+{
+  "name": "Бульдозер-словесник",
+  "short_name": "Бульдозер",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#2e4a2e",
+  "theme_color": "#2e4a2e",
+  "lang": "ru"
+}

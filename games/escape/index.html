@@ -423,6 +423,33 @@
   .game-dialog button { min-height:46px; width:100%; border:0; border-radius:12px; color:#fff;
     background:#007dcc; font-size:16px; font-weight:700; padding:10px 16px; cursor:pointer; }
   #fullscreenNotice { z-index: 300; padding:16px; }
+  .game-dialog button + button { margin-top: 10px; }
+  .game-dialog button.secondary, #winScreen button.secondary { background: #243b55; color: #e4efff; border: 1px solid #6c91b666; box-shadow: none; }
+  #winScreen { justify-content: safe center; overflow-y: auto; touch-action: pan-y; padding-top: max(105px, env(safe-area-inset-top)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  #winScreen .game-dialog { margin: auto; }
+  #winScreen p { margin-bottom: 12px; }
+  #winScreen label { display:block; font-size: 15px; color: #e5eeff; text-align:left; margin-bottom: 7px; }
+  #heroName { width:100%; min-height:46px; padding:10px 12px; font-size:16px; color:#fff; background:#0b1528; border:1px solid #567aa4; border-radius:10px; user-select:text; -webkit-user-select:text; }
+  #heroName:focus { outline:2px solid #87c6ff; outline-offset:2px; }
+  #winScreen .privacy-note { font-size:14px; color:#b9c9de; margin:9px 0 14px; text-align:left; }
+  #submitHeroBtn { background: #ffbf3b; color:#182337; }
+  #submitHeroBtn:disabled, #rankScreen button:disabled { opacity:.55; cursor:default; }
+  #heroStatus, #rankingStatus { min-height:1.4em; font-size:14px; margin:10px 0; color:#d5e0f0; }
+  #rankScreen .game-dialog { width: min(100%, 560px); margin:auto; }
+  .ranking-scroll { max-height: min(50vh, 480px); overflow:auto; touch-action:pan-y; }
+  .ranking-table { width:100%; border-collapse:collapse; text-align:left; table-layout:fixed; font-size:14px; font-variant-numeric:tabular-nums; }
+  .ranking-table th, .ranking-table td { padding:10px 5px; border-bottom:1px solid #54719544; overflow-wrap:anywhere; }
+  .ranking-table th { color:#b7d4ee; font-weight:600; position:sticky; top:0; background:#0e1c32; }
+  .ranking-table th:first-child { width:13%; }
+  .ranking-table th:nth-child(3) { width:29%; }
+  .ranking-table th:last-child { width:16%; }
+  .ranking-table td:nth-child(3), .ranking-table td:last-child, .ranking-table th:last-child { text-align:center; }
+  .rank-pages { display:flex; gap:8px; align-items:center; margin:12px 0; }
+  #rankPages[hidden] { display:none; }
+  .rank-pages button { font-size:14px; min-height:42px; margin:0!important; }
+  #rankPage { min-width:64px; font-size:14px; }
+  @media(max-width:350px) { .ranking-table th,.ranking-table td { padding:8px 3px; font-size:13px; } }
+
   @media(max-width:350px) {
     .chrome-row { grid-template-columns: auto 1fr auto; }
     #fullscreenBtn,#soundBtn,#musicBtn,#hudToggle,#backBtn { width:40px;height:40px; }
@@ -472,17 +499,46 @@
   <button id="respawnBtn">Возродиться</button>
 </div>
 
-<div id="winScreen">
-  <h1>🏆 Победа!</h1>
-  <p id="winText">Вы прошли все 5 уровней!</p>
-  <button id="winBtn">Играть снова</button>
+<div id="winScreen" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+  <section class="game-dialog">
+    <h1 id="winTitle">🏆 Победа!</h1>
+    <p id="winText">Вы прошли все 5 уровней!</p>
+    <form id="heroForm">
+      <label for="heroName">Псевдоним в рейтинге героев</label>
+      <input id="heroName" type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Например, Лесной Страж" aria-describedby="heroNote">
+      <p class="privacy-note" id="heroNote">Результат и псевдоним увидят все игроки. Используйте вымышленное имя, не вводите настоящие имена или контакты. Если поле пустое, будет выбран игровой псевдоним.</p>
+      <button id="submitHeroBtn" type="submit">Опубликовать результат</button>
+    </form>
+    <p id="heroStatus" role="status" aria-live="polite"></p>
+    <button id="winBtn" type="button" class="secondary">Играть снова</button>
+    <button id="winMenuBtn" type="button" class="secondary">В главное меню</button>
+  </section>
 </div>
 
 <div id="startScreen" class="game-overlay">
   <section class="game-dialog">
     <h1>5 Levels Escape</h1>
     <p>Собери пять ключей, найди дверь и пройди пять уровней. В светящемся укрытии можно передохнуть: враги потеряют тебя из виду. Управление — джойстик в нижней части экрана или WASD / стрелки.</p>
-    <button id="startBtn" type="button">Играть</button>
+    <button id="startBtn" type="button">Новая игра</button>
+    <button id="rankingBtn" type="button" class="secondary">Рейтинг героев</button>
+  </section>
+</div>
+<div id="rankScreen" class="game-overlay" hidden>
+  <section class="game-dialog" role="dialog" aria-modal="true" aria-labelledby="rankTitle">
+    <h1 id="rankTitle">Рейтинг героев</h1>
+    <p>Все, кто прошёл пять уровней.</p>
+    <p id="rankingStatus" role="status" aria-live="polite"></p>
+    <div class="ranking-scroll">
+      <table class="ranking-table" id="rankTable" hidden>
+        <thead><tr><th>Место</th><th>Герой</th><th>Время</th><th>Жизни</th></tr></thead>
+        <tbody id="rankRows"></tbody>
+      </table>
+    </div>
+    <div class="rank-pages" id="rankPages" hidden>
+      <button id="rankPrev" type="button" class="secondary">Назад</button><span id="rankPage"></span><button id="rankNext" type="button" class="secondary">Далее</button>
+    </div>
+    <button id="rankRetry" type="button" class="secondary" hidden>Повторить загрузку</button>
+    <button id="rankBack" type="button">В главное меню</button>
   </section>
 </div>
 <div id="fullscreenNotice" class="game-overlay" hidden>
@@ -832,7 +888,19 @@ const joystick = {
 let lives = 3;
 const MAX_LIVES = 3;
 let gameState = 'playing';
-let totalTimeElapsed = 0; // секунд прошло с начала игры (счётчик вверх)
+let totalTimeElapsed = 0; // активное игровое время с начала прохождения
+let finishedResult = null;
+
+// Единая точка появления: центр уже созданного укрытия.
+function spawnPlayerInSafeZone(invulnerable = 1.5) {
+  clearInput();
+  player.x = safeZone.x;
+  player.y = safeZone.y;
+  player.walkPhase = 0;
+  player.invulnerable = invulnerable;
+  camera.x = player.x - W / 2;
+  camera.y = player.y - H / 2;
+}
 
 // ===== Генерация карты =====
 function generateMap(density) {
@@ -965,8 +1033,8 @@ function findPath(sx, sy, ex, ey, avoidSafeZone = false) {
 // ===== Спавн объектов =====
 let reachable = [];
 function reachableTiles() {
-  const start = {tx:20,ty:20}, queue = [start];
-  const seen = new Set([20 * WORLD_W + 20]);
+  const start = {tx:Math.floor(safeZone.x / TILE),ty:Math.floor(safeZone.y / TILE)}, queue = [start];
+  const seen = new Set([start.ty * WORLD_W + start.tx]);
   for (let i=0;i<queue.length;i++) {
     const {tx,ty} = queue[i];
     for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
@@ -1071,15 +1139,8 @@ function startLevel(n, resetTimer) {
   keyCountEl.textContent = '0';
   levelNumEl.textContent = n;
 
-  player.x = 20 * TILE + TILE / 2;
-  player.y = 20 * TILE + TILE / 2;
-  player.dirX = 0; player.dirY = 0;
-  player.speedMul = 0;
-  player.invulnerable = 1.5;
-  camera.x = player.x - W / 2;
-  camera.y = player.y - H / 2;
-
   generateMap(theme.density);
+  spawnPlayerInSafeZone();
   reachable=reachableTiles();
   spawnKeys(keysNeeded);
   spawnDoor();
@@ -1091,6 +1152,7 @@ function startLevel(n, resetTimer) {
   renderLives();
 
   if (resetTimer) {
+    finishedResult = null;
     totalTimeElapsed = 0;
     updateTimerDisplay();
   }
@@ -1131,8 +1193,7 @@ function catchPlayer() {
     player.dirX = 0; player.dirY = 0; player.speedMul = 0;
     joystick.active = false; joystick.touchId = null;
   } else {
-    player.x = 20 * TILE + TILE / 2;
-    player.y = 20 * TILE + TILE / 2;
+    spawnPlayerInSafeZone(2);
     const farSpots = [[3, 3], [36, 3], [3, 36], [36, 36]];
     enemies.forEach((e, i) => {
       const [fx, fy] = farSpots[i % farSpots.length];
@@ -1150,13 +1211,15 @@ respawnBtn.addEventListener('click', () => {
   unlockSound();
 });
 
-winBtn.addEventListener('click', () => {
-  currentLevel = 1;
+winBtn.addEventListener('click', startNewGame);
+function startNewGame() {
+  startScreen.hidden = true;
+  rankScreen.hidden = true;
   startLevel(1, true);
   resetMusic();
   startMusic(true);
   unlockSound();
-});
+}
 
 // ===== Ввод =====
 function getTouchPos(t) {
@@ -1342,8 +1405,7 @@ function update(dt) {
           }
         }
         if (!found) {
-          player.x = 20 * TILE + TILE / 2;
-          player.y = 20 * TILE + TILE / 2;
+          spawnPlayerInSafeZone();
         }
       } else {
         player.x = dest.x;
@@ -1382,7 +1444,7 @@ function update(dt) {
         playSound('win');
         gameState = 'win';
         pauseMusic();
-        winText.textContent = `Вы прошли все 5 уровней за ${formatTime(totalTimeElapsed)}!`;
+        freezeHeroResult();
         winScreen.classList.add('visible');
         player.dirX = 0; player.dirY = 0; player.speedMul = 0;
         clearInput();
@@ -1927,6 +1989,153 @@ function draw() {
   }
 }
 
+// ===== Глобальный рейтинг героев (гостевой, без аккаунта) =====
+const rankScreen = document.getElementById('rankScreen');
+const rankRows = document.getElementById('rankRows');
+const rankTable = document.getElementById('rankTable');
+const rankPages = document.getElementById('rankPages');
+const rankStatus = document.getElementById('rankingStatus');
+const rankPrev = document.getElementById('rankPrev');
+const rankNext = document.getElementById('rankNext');
+const rankRetry = document.getElementById('rankRetry');
+const heroName = document.getElementById('heroName');
+const heroStatus = document.getElementById('heroStatus');
+const submitHeroBtn = document.getElementById('submitHeroBtn');
+const PAGE_SIZE = 50;
+let rankOffset = 0;
+let rankRequest = 0;
+let submittingHero = false;
+
+function formatResultTime(ms) {
+  const sec = Math.floor(ms / 1000);
+  return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + '.' + String(ms % 1000).padStart(3, '0');
+}
+function makeRunId() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  // Идентификатор отдельной записи, не идентификатор пользователя и не секрет.
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const n = Math.floor(Math.random() * 16);
+    return (c === 'x' ? n : (n & 3) | 8).toString(16);
+  });
+}
+function freezeHeroResult() {
+  const elapsedMs = Math.max(1, Math.round(totalTimeElapsed * 1000));
+  finishedResult = Object.freeze({ runId: makeRunId(), elapsedMs, lives });
+  submittingHero = false;
+  heroName.value = '';
+  heroName.disabled = false;
+  submitHeroBtn.disabled = false;
+  heroStatus.textContent = '';
+  winText.textContent = `Все 5 уровней пройдены за ${formatResultTime(elapsedMs)}! Осталось жизней: ${lives} из ${MAX_LIVES}.`;
+}
+// URL и публичный ключ проекта уже находятся в конфигурации сайта.
+// Сессии Auth, cookies, IP и аккаунт не используются в запросах рейтинга.
+async function getLeaderboardConfig() {
+  return (await import('../../owner-static/config.js')).config;
+}
+async function leaderboardFetch(path, options = {}) {
+  const { url, key } = await getLeaderboardConfig();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(url.replace(/\/$/, '') + '/rest/v1/' + path, {
+      ...options, signal: controller.signal, credentials: 'omit', cache:'no-store', referrerPolicy:'no-referrer', redirect:'error',
+      headers: { apikey:key, 'Content-Type':'application/json', ...(options.headers || {}) }
+    });
+    if (!response.ok) throw new Error('Ranking HTTP ' + response.status);
+    return options.method === 'POST' ? null : await response.json();
+  } finally { clearTimeout(timeout); }
+}
+function showMainMenu() {
+  rankRequest++;
+  rankScreen.hidden = true;
+  winScreen.classList.remove('visible');
+  deathScreen.classList.remove('visible');
+  startScreen.hidden = false;
+  startLevel(1, true);
+  gameState = 'ready';
+  clearInput(); resetClock();
+  clearTimeout(bannerTimeout); levelBanner.classList.remove('visible');
+  startMusic(true);
+}
+function openRanking() {
+  startScreen.hidden = true;
+  winScreen.classList.remove('visible');
+  rankScreen.hidden = false;
+  gameState = 'ranking';
+  clearInput(); resetClock(); pauseMusic();
+  rankOffset = 0;
+  return loadRanking();
+}
+async function loadRanking() {
+  const request = ++rankRequest;
+  const offset = rankOffset;
+  rankStatus.textContent = 'Загрузка рейтинга…';
+  rankRows.innerHTML = '';
+  rankTable.hidden = true;
+  rankPages.hidden = true;
+  rankRetry.hidden = true;
+  try {
+    const data = await leaderboardFetch('escape_hero_results?select=nickname,elapsed_ms,lives&order=elapsed_ms.asc,lives.desc,run_id.asc&offset=' + offset + '&limit=' + (PAGE_SIZE + 1));
+    if (request !== rankRequest) return;
+    if (!Array.isArray(data)) throw new Error('Invalid ranking');
+    const rows = data.slice(0, PAGE_SIZE);
+    for (let i = 0; i < rows.length; i++) {
+      const entry = rows[i];
+      const tr = document.createElement('tr');
+      for (const value of [offset + i + 1, entry.nickname, formatResultTime(entry.elapsed_ms), entry.lives]) {
+        const td = document.createElement('td');
+        td.textContent = String(value); // Никогда не интерпретировать пользовательский текст как HTML.
+        tr.appendChild(td);
+      }
+      rankRows.appendChild(tr);
+    }
+    rankStatus.textContent = rows.length ? '' : (offset ? 'На этой странице результатов нет.' : 'Героев пока нет. Станьте первым!');
+    rankTable.hidden = rows.length === 0;
+    rankPages.hidden = offset === 0 && data.length <= PAGE_SIZE;
+    rankPrev.disabled = offset === 0;
+    rankNext.disabled = data.length <= PAGE_SIZE;
+    document.getElementById('rankPage').textContent = 'Стр. ' + (Math.floor(offset / PAGE_SIZE) + 1);
+  } catch (_) {
+    if (request !== rankRequest) return;
+    rankStatus.textContent = 'Не удалось загрузить рейтинг. Проверьте подключение и повторите попытку.';
+    rankRetry.hidden = false;
+  }
+}
+async function submitHero(event) {
+  event.preventDefault();
+  if (gameState !== 'win' || !finishedResult || submittingHero) return;
+  const result = finishedResult;
+  const nickname = heroName.value.trim() || 'Герой-' + result.runId.slice(0, 6).toUpperCase();
+  if (Array.from(nickname).length > 32 || /[\x00-\x1f\x7f]/.test(nickname)) {
+    heroStatus.textContent = 'Введите псевдоним длиной до 32 символов без переносов строк.';
+    return;
+  }
+  submittingHero = true;
+  submitHeroBtn.disabled = true;
+  heroName.disabled = true;
+  heroStatus.textContent = 'Публикуем результат…';
+  try {
+    await leaderboardFetch('rpc/submit_escape_hero_result', { method:'POST', body:JSON.stringify({p_run_id:result.runId,p_nickname:nickname,p_elapsed_ms:result.elapsedMs,p_lives:result.lives}) });
+    if (finishedResult !== result || gameState !== 'win') return;
+    finishedResult = null;
+    openRanking();
+  } catch (_) {
+    if (finishedResult !== result || gameState !== 'win') return;
+    heroStatus.textContent = 'Не удалось сохранить результат. Повторите попытку.';
+    submittingHero = false;
+    submitHeroBtn.disabled = false;
+    heroName.disabled = false;
+  }
+}
+document.getElementById('rankingBtn').addEventListener('click', openRanking);
+document.getElementById('rankBack').addEventListener('click', showMainMenu);
+document.getElementById('winMenuBtn').addEventListener('click', showMainMenu);
+document.getElementById('heroForm').addEventListener('submit', submitHero);
+rankRetry.addEventListener('click', loadRanking);
+rankPrev.addEventListener('click', () => { if (rankOffset >= PAGE_SIZE) { rankOffset -= PAGE_SIZE; loadRanking(); } });
+rankNext.addEventListener('click', () => { if (!rankNext.disabled) { rankOffset += PAGE_SIZE; loadRanking(); } });
+
 // ===== Главный цикл =====
 function loop(now) {
   if(document.hidden||gameState!=='playing') { lastTime=null;remainder=0; }
@@ -1950,12 +2159,7 @@ gameState='ready';
 clearTimeout(bannerTimeout);levelBanner.classList.remove('visible');
 // Начинаем загружать и пробуем проиграть трек уже на стартовом экране.
 startMusic();
-document.getElementById('startBtn').addEventListener('click',()=>{
-  startScreen.hidden=true;gameState='playing';resetClock();
-  startMusic(true);
-  unlockSound();
-  showBanner('Уровень '+currentLevel,theme.name+' — '+theme.desc);
-});
+document.getElementById('startBtn').addEventListener('click', startNewGame);
 requestAnimationFrame(loop);
 
 // ===== HUD =====

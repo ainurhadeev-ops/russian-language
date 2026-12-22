@@ -284,6 +284,18 @@
             .menu-actions { margin:14px 0; gap:8px; }
             .menu-button-row { padding:10px 14px; min-height:50px; }
         }
+        /* Field controls use the same forest palette as the illustrated arena. */
+        #hud, #settings-btn, #game-menu-btn {
+            background:rgba(22,42,29,.94);border-color:#6b916a;color:#f0f7eb;
+        }
+        #hud .p1{color:#8fdb75} #hud .p2{color:#a1dbff}
+        #hud .magnet-timer{color:#e2aef5}
+        body.touch-solo #game-menu-btn, body.touch-solo #settings-btn,
+        body.touch-solo #touch-fullscreen-btn, body.touch-solo #hud.campaign-hud {
+            background:rgba(22,42,29,.96);border-color:rgba(190,220,181,.55);
+        }
+        #touch-pad{background:rgba(172,207,149,.14);border-color:rgba(190,220,181,.5);}
+        #touch-knob{background:linear-gradient(145deg,#8dde66,#48a83f);border-color:#b0e693;box-shadow:0 3px 8px #13291e66;}
     </style>
 </head>
 <body>
@@ -439,7 +451,7 @@
         const CAMPAIGN_WORDS = CAMPAIGN_LEVELS * ROUND_WORDS;
         const PLAYER_SIZE = 44;
         const MOVE_SPEED = 4.375; // +25% относительно 3.5
-        const TOP_MARGIN = 56;
+        const HUD_MARGIN = 56; // Screen-space UI only; world coordinates start at y=0.
         const WAREHOUSE_COOLDOWN = 3600;
         const MAGNET_INTERVAL = 5400; // 1.5 минуты при 60 шагах физики в секунду (90 * 60)
 
@@ -459,7 +471,8 @@
         let finishedCampaign = null;
         let winner = null;
         let particles = [];
-        let decor;
+        let decor, terrainCanvas;
+        let treadMarks=[];
         let mode = 'collect';
         let insertBanks = [];
         let insertReady = false, insertLoading = false;
@@ -819,7 +832,7 @@ function bankValidation(list){
             if(!delta)return false;
             const size=axis==='x'?'w':'h',other=axis==='x'?'y':'x',otherSize=axis==='x'?'h':'w';
             const start=body[axis];
-            let end=clamp(start+delta,axis==='x'?0:TOP_MARGIN,(axis==='x'?WORLD_W:WORLD_H)-body[size]);
+            let end=clamp(start+delta,0,(axis==='x'?WORLD_W:WORLD_H)-body[size]);
             for(const o of solids){
                 if(body[other]>=o[other]+o[otherSize]||body[other]+body[otherSize]<=o[other])continue;
                 if(delta>0&&start+body[size]<=o[axis]+0.001&&end+body[size]>o[axis])
@@ -861,7 +874,7 @@ function bankValidation(list){
             gameWon = false;
             syncTouchUI();
             winner = null;
-            particles = [];
+            particles = []; treadMarks=[];
             document.getElementById('msg').style.display = 'none';
 
             magnetTimer = MAGNET_INTERVAL;
@@ -1025,7 +1038,7 @@ function bankValidation(list){
                 if(mode==='insert'&&(collides||placed.some(p=>Math.hypot(p.x-x,p.y-y)<60))){
                     // Deterministic backup for dense maps: never place an answer inside a wall or a word.
                     let found=false;
-                    for(let yy=TOP_MARGIN+10;yy<WORLD_H-TILE&&!found;yy+=20){
+                    for(let yy=10;yy<WORLD_H-TILE&&!found;yy+=20){
                         for(let xx=10;xx<WORLD_W-TILE;xx+=20){
                             const rect={x:xx,y:yy,w:TILE,h:TILE};
                             if(obstacles.some(o=>rectsIntersect(rect,o))||
@@ -1048,6 +1061,7 @@ function bankValidation(list){
                 campaign.exit=chooseCampaignExit();
                 showCampaignToast('Уровень '+campaign.level+' из '+CAMPAIGN_LEVELS,150);
             }
+            buildTerrain();
             camera = { x: 0, y: 0, scale: 1, offsetX: 0, offsetY: 0 };
             updateCamera();
             updateHUD();
@@ -1084,7 +1098,7 @@ function bankValidation(list){
                 }
             }
             p.x = clamp(p.x, 0, WORLD_W - p.w);
-            p.y = clamp(p.y, TOP_MARGIN, WORLD_H - p.h);
+            p.y = clamp(p.y, 0, WORLD_H - p.h);
         }
 
         function pushCubes(p) {
@@ -1175,7 +1189,7 @@ function bankValidation(list){
                 }
                 if (c.x < 0) { c.x = 0; c.vx = 0; }
                 if (c.x + c.w > WORLD_W) { c.x = WORLD_W - c.w; c.vx = 0; }
-                if (c.y < TOP_MARGIN) { c.y = TOP_MARGIN; c.vy = 0; }
+                if (c.y < 0) { c.y = 0; c.vy = 0; }
                 if (c.y + c.h > WORLD_H) { c.y = WORLD_H - c.h; c.vy = 0; }
                 }
                 for (const other of cubes) {
@@ -1208,6 +1222,11 @@ function bankValidation(list){
                         }
                     }
                 }
+            }
+            // Cube separation can move a cube during the final pairwise pass.
+            // Clamp once more so no letter can escape the playable rectangle.
+            for(const c of cubes) if(!c.deposited){
+                c.x=clamp(c.x,0,WORLD_W-c.w);c.y=clamp(c.y,0,WORLD_H-c.h);
             }
         }
 
@@ -1391,10 +1410,15 @@ function bankValidation(list){
                     dx /= len; dy /= len;
                     p.angle = Math.atan2(dy, dx) + Math.PI / 2;
                 }
+                const oldX=p.x,oldY=p.y;
                 movePlayer(p, dx * MOVE_SPEED, dy * MOVE_SPEED);
                 pushCubes(p);
+                p.x=clamp(p.x,0,WORLD_W-p.w);p.y=clamp(p.y,0,WORLD_H-p.h);
+                updateTreads(p,oldX,oldY);
             }
 
+            for(const mark of treadMarks)mark.life--;
+            while(treadMarks.length&&treadMarks[0].life<=0)treadMarks.shift();
             if(mode==='insert')for(const z of depositZones)z.flash=Math.max(0,z.flash-1);
             updateMagnet();
             updateCubes();
@@ -1412,7 +1436,11 @@ function bankValidation(list){
 
         function updateCamera() {
             const touch=mobileSolo();
-            const top=touch?0:TOP_MARGIN;
+            // Keep the entire world visible below the controls, including at the upper boundary.
+            const top=touch?Math.ceil(Math.max(
+                document.getElementById('game-menu-btn').getBoundingClientRect().bottom,
+                campaign?document.getElementById('hud').getBoundingClientRect().bottom:0
+            )+6):HUD_MARGIN;
             const availH=Math.max(1,H-top),fit=Math.min(W/WORLD_W,availH/WORLD_H);
             camera.top=top;
             // На телефоне карта заполняет весь экран без полос, камера держится за игроком.
@@ -1420,7 +1448,7 @@ function bankValidation(list){
             if(touch){
                 const p=players[0],sw=WORLD_W*camera.scale,sh=WORLD_H*camera.scale;
                 camera.offsetX=clamp(W/2-(p.x+p.w/2)*camera.scale,W-sw,0);
-                camera.offsetY=clamp(availH/2-(p.y+p.h/2)*camera.scale,availH-sh,0);
+                camera.offsetY=clamp(availH/2-(p.y+p.h/2)*camera.scale,availH-sh,0)+top;
             }else{
                 camera.offsetX=(W-WORLD_W*camera.scale)/2;
                 camera.offsetY=top+(availH-WORLD_H*camera.scale)/2;
@@ -1430,10 +1458,146 @@ function bankValidation(list){
         function zoneOnScreen(z){
             if(!mobileSolo())return true;
             const x=camera.offsetX+z.x*camera.scale,y=camera.offsetY+z.y*camera.scale;
-            return x<W&&y<H&&x+z.w*camera.scale>0&&y+z.h*camera.scale>0;
+            return x<W&&y<H&&x+z.w*camera.scale>0&&y+z.h*camera.scale>camera.top;
         }
+
+        // Artwork is drawn locally; no images or network requests are needed.
+        function roundedPath(g,x,y,w,h,r=5){
+            r=Math.min(r,w/2,h/2);
+            g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);
+            g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();
+        }
+        function panel(g,x,y,w,h,r,fill,stroke=null,width=1){
+            roundedPath(g,x,y,w,h,r);g.fillStyle=fill;g.fill();
+            if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke();}
+        }
+        function oval(g,x,y,rx,ry,fill){
+            g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fillStyle=fill;g.fill();
+        }
+        function polygon(g,points,fill,stroke=null,width=1){
+            g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();
+            g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke();}
+        }
+        function buildTerrain(){
+            terrainCanvas=document.createElement('canvas');
+            terrainCanvas.width=WORLD_W;terrainCanvas.height=WORLD_H;
+            const g=terrainCanvas.getContext('2d');
+            const ground=g.createLinearGradient(0,0,WORLD_W,WORLD_H);
+            ground.addColorStop(0,'#365c39');ground.addColorStop(.55,'#2d5234');ground.addColorStop(1,'#244631');
+            g.fillStyle=ground;g.fillRect(0,0,WORLD_W,WORLD_H);
+            // Seeded texture keeps the scenery stable and doesn't affect level randomness.
+            let seed=68319;const rand=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+            for(let i=0;i<38;i++){
+                const x=rand()*WORLD_W,y=rand()*WORLD_H,r=65+rand()*135;
+                const glow=g.createRadialGradient(x,y,0,x,y,r);
+                glow.addColorStop(0,i%2?'rgba(152,188,82,.07)':'rgba(9,34,22,.12)');
+                glow.addColorStop(1,'rgba(40,70,42,0)');g.fillStyle=glow;g.fillRect(x-r,y-r,r*2,r*2);
+            }
+            for(let i=0;i<5500;i++){
+                g.fillStyle=i%2?'rgba(210,232,153,.045)':'rgba(7,28,16,.07)';
+                g.fillRect(rand()*WORLD_W,rand()*WORLD_H,1+rand()*2,1+rand()*2);
+            }
+            for(const d of decor){
+                if(d.type==='grass'){
+                    const x=d.x,y=d.y,h=d.size;
+                    oval(g,x,y+1,7,2,'rgba(15,35,20,.20)');
+                    for(let k=-1;k<=1;k++){
+                        g.beginPath();g.moveTo(x+k*2,y);g.quadraticCurveTo(x+k*5-2,y-h*.65,x+k*6,y-h*(k===0?1:.75));
+                        g.quadraticCurveTo(x+k*6+3,y-h*.45,x+k*2+2,y);g.fillStyle=k===0?'#84a957':'#648e48';g.fill();
+                    }
+                }else if(d.type==='flower'){
+                    for(let k=0;k<5;k++){const a=k*Math.PI*2/5;oval(g,d.x+Math.cos(a)*3.2,d.y+Math.sin(a)*3.2,2.4,2.4,'#eee8cf');}
+                    oval(g,d.x,d.y,2.1,2.1,'#e6b950');
+                }
+            }
+            for(const d of decor){
+                if(d.type!=='tree'&&d.type!=='bush')continue;
+                const {x,y,r}=d, tree=d.type==='tree';
+                // Plants are decoration, not obstacles: leave targets, walls and spawn points clear.
+                const bounds={x:x-r-8,y:y-r-8,w:2*r+16,h:2*r+23};
+                if(obstacles.some(o=>rectsIntersect(bounds,o))||depositZones.some(z=>rectsIntersect(bounds,z))||
+                   rectsIntersect(bounds,warehouse)||players.some(p=>rectsIntersect(bounds,expanded(p,18)))||
+                   cubes.some(c=>rectsIntersect(bounds,c))||(campaign?.exit&&rectsIntersect(bounds,campaign.exit)))continue;
+                oval(g,x+3,y+r*.48,r*.92,r*.63,'rgba(10,30,17,.32)');
+                if(tree)panel(g,x-r*.16,y+r*.25,r*.35,r*.77,r*.12,'#74503a','#4e3729',1.8);
+                oval(g,x,y,r*.92,r*.87,tree?'#244d29':'#2a552b');
+                for(let k=0;k<9;k++){
+                    const a=k*Math.PI*2/9;
+                    oval(g,x+Math.cos(a)*r*.58,y+Math.sin(a)*r*.55,r*.41,r*.40,'#244b2c');
+                }
+                for(let k=0;k<9;k++){
+                    const a=k*Math.PI*2/9;
+                    oval(g,x+Math.cos(a)*r*.53-1,y+Math.sin(a)*r*.48-2,r*.37,r*.36,k<5?'#3c7438':'#4c843e');
+                }
+                oval(g,x-r*.13,y-r*.16,r*.68,r*.61,tree?'#4c853b':'#528e43');
+                oval(g,x-r*.32,y-r*.35,r*.36,r*.29,'#62964a');
+                oval(g,x+r*.23,y-r*.32,r*.31,r*.26,'#568d42');
+            }
+        }
+        const TREAD_LIFE=150;
+        function updateTreads(p,oldX,oldY){
+            const dx=p.x-oldX,dy=p.y-oldY,distance=Math.hypot(dx,dy);
+            p.rolling=distance>.08;
+            if(!p.rolling)return;
+            p.treadPhase=(p.treadPhase||0)+distance;
+            p.markDistance=(p.markDistance||0)+distance;
+            if(p.markDistance>=9){
+                p.markDistance%=9;
+                treadMarks.push({x:p.x+p.w/2,y:p.y+p.h/2,angle:p.angle,life:TREAD_LIFE});
+                if(treadMarks.length>150)treadMarks.shift();
+            }
+        }
+        function drawTreads(){
+            ctx.save();
+            for(const mark of treadMarks){
+                ctx.save();ctx.translate(mark.x,mark.y);ctx.rotate(mark.angle);
+                ctx.globalAlpha=.22*Math.min(1,mark.life/80);
+                for(const x of [-18,18]){
+                    panel(ctx,x-4,9,8,11,1,'#142d1c');
+                    ctx.strokeStyle='#77915d';ctx.lineWidth=.8;
+                    ctx.beginPath();ctx.moveTo(x-3,13);ctx.lineTo(x+3,15);ctx.stroke();
+                }
+                ctx.restore();
+            }
+            ctx.restore();
+        }
+        function drawObstacle(o){
+            if(o.type==='wall'){
+                ctx.save();const {x,y,w,h}=o;
+                panel(ctx,x+3,y+5,w,h,3,'rgba(8,24,13,.4)');
+                panel(ctx,x,y,w,h,3,'#53382e','#3d3027',1.6);
+                roundedPath(ctx,x+1,y+1,w-2,h-2,2);ctx.clip();
+                const vertical=h>w, main=vertical?h:w, cross=vertical?w:h;
+                ctx.translate(x,y);
+                if(vertical){ctx.translate(w,0);ctx.rotate(Math.PI/2);}
+                const bw=25,bh=9;
+                for(let row=0;row<Math.ceil(cross/bh);row++){
+                    for(let bx=-(row%2)*bw/2;bx<main;bx+=bw){
+                        const by=row*bh,shade=(Math.floor((bx+bw)/bw)+row)%3;
+                        ctx.fillStyle=['#a45e44','#b36a4a','#99543d'][shade];
+                        ctx.fillRect(bx+1,by+1,bw-1,bh-1);
+                        ctx.fillStyle='rgba(255,215,164,.18)';ctx.fillRect(bx+1,by+1,bw-2,1.3);
+                        ctx.fillStyle='rgba(48,22,17,.17)';ctx.fillRect(bx+1,by+bh-2,bw-2,1);
+                    }
+                }
+                ctx.restore();
+                roundedPath(ctx,x,y,w,h,3);ctx.strokeStyle='#4b352a';ctx.lineWidth=1.5;ctx.stroke();
+            }else{
+                ctx.save();ctx.translate(o.cx,o.cy);const r=o.r;
+                oval(ctx,r*.09,r*.56,r*.95,r*.45,'rgba(9,26,17,.4)');
+                const points=[[-.95,.28],[-.8,-.25],[-.4,-.79],[.14,-.94],[.68,-.58],[.96,-.03],[.71,.66],[.12,.88],[-.54,.74]].map(([x,y])=>[x*r,y*r]);
+                polygon(ctx,points,'#777e78','#3d4d40',1.8);
+                const f=(pts,c)=>polygon(ctx,pts.map(([x,y])=>[x*r,y*r]),c);
+                f([[-.95,.28],[-.8,-.25],[-.4,-.79],[.14,-.94],[.38,-.22],[-.28,.19]],'#a0a9a0');
+                f([[.14,-.94],[.68,-.58],[.96,-.03],[.38,-.22]],'#87928d');
+                f([[.38,-.22],[.96,-.03],[.71,.66],[.12,.88],[.03,.22]],'#586762');
+                f([[-.95,.28],[-.28,.19],[.03,.22],[.12,.88],[-.54,.74]],'#6f7a72');
+                ctx.restore();
+            }
+        }
+
         function draw() {
-            ctx.fillStyle = '#1a1a2e';
+            ctx.fillStyle = '#182d22';
             ctx.fillRect(0, 0, W, H);
 
             ctx.save();
@@ -1441,51 +1605,14 @@ function bankValidation(list){
             ctx.translate(camera.offsetX, camera.offsetY);
             ctx.scale(camera.scale, camera.scale);
 
-            ctx.fillStyle = '#2e4a2e';
-            ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-
-            for (const d of decor) {
-                if (d.type === 'grass') {
-                    ctx.strokeStyle = d.color;
-                    ctx.lineWidth = 1.5;
-                    for (let k = -1; k <= 1; k++) {
-                        ctx.beginPath();
-                        ctx.moveTo(d.x + k * 3, d.y);
-                        ctx.lineTo(d.x + k * 3 + k * 2, d.y - d.size);
-                        ctx.stroke();
-                    }
-                } else if (d.type === 'flower') {
-                    ctx.fillStyle = d.color;
-                    ctx.beginPath();
-                    ctx.arc(d.x, d.y, 3, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-            }
-            for (const d of decor) {
-                if (d.type === 'bush') {
-                    ctx.beginPath();
-                    ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-                    ctx.fillStyle = '#2e7d32';
-                    ctx.fill();
-                    ctx.beginPath();
-                    ctx.arc(d.x - d.r * 0.3, d.y - d.r * 0.3, d.r * 0.5, 0, Math.PI * 2);
-                    ctx.fillStyle = '#4CAF50';
-                    ctx.fill();
-                } else if (d.type === 'tree') {
-                    ctx.beginPath();
-                    ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-                    ctx.fillStyle = '#1b5e20';
-                    ctx.fill();
-                    ctx.beginPath();
-                    ctx.arc(d.x - d.r * 0.25, d.y - d.r * 0.25, d.r * 0.55, 0, Math.PI * 2);
-                    ctx.fillStyle = '#388E3C';
-                    ctx.fill();
-                }
-            }
-
-            ctx.strokeStyle = '#e94560';
-            ctx.lineWidth = 4;
-            ctx.strokeRect(0, 0, WORLD_W, WORLD_H);
+            ctx.save();
+            ctx.beginPath();ctx.rect(0,0,WORLD_W,WORLD_H);ctx.clip();
+            if(terrainCanvas)ctx.drawImage(terrainCanvas,0,0);
+            else {ctx.fillStyle='#2d5234';ctx.fillRect(0,0,WORLD_W,WORLD_H);}
+            drawTreads();
+            ctx.strokeStyle='#193c27';
+            ctx.lineWidth=4;
+            ctx.strokeRect(0,0,WORLD_W,WORLD_H);
 
             if(mode==='insert')for(const z of depositZones){if(zoneOnScreen(z))drawDepositZone(z,z.owner);}
             else for (let i = 0; i < playerCount; i++) if(zoneOnScreen(depositZones[i]))drawDepositZone(depositZones[i], i);
@@ -1514,36 +1641,7 @@ function bankValidation(list){
                 ctx.textBaseline = 'alphabetic';
             }
 
-            for (const o of obstacles) {
-                if (o.type === 'wall') {
-                    ctx.fillStyle = '#8B4513';
-                    ctx.fillRect(o.x, o.y, o.w, o.h);
-                    ctx.strokeStyle = '#5D2E0C';
-                    ctx.lineWidth = 1;
-                    const brickW = 16, brickH = 8;
-                    for (let by = 0; by < o.h; by += brickH) {
-                        const offset = Math.floor(by / brickH) % 2 === 0 ? 0 : brickW / 2;
-                        for (let bx = offset; bx < o.w; bx += brickW) {
-                            ctx.strokeRect(o.x + bx, o.y + by, brickW, brickH);
-                        }
-                    }
-                    ctx.strokeStyle = '#263238';
-                    ctx.lineWidth = 2;
-                    ctx.strokeRect(o.x, o.y, o.w, o.h);
-                } else {
-                    ctx.beginPath();
-                    ctx.arc(o.cx, o.cy, o.r, 0, Math.PI * 2);
-                    ctx.fillStyle = '#616161';
-                    ctx.fill();
-                    ctx.strokeStyle = '#424242';
-                    ctx.lineWidth = 2;
-                    ctx.stroke();
-                    ctx.beginPath();
-                    ctx.arc(o.cx - o.r * 0.3, o.cy - o.r * 0.3, o.r * 0.3, 0, Math.PI * 2);
-                    ctx.fillStyle = 'rgba(255,255,255,0.15)';
-                    ctx.fill();
-                }
-            }
+            for(const o of obstacles)drawObstacle(o);
 
             for (const c of cubes) {
                 if (!c.deposited) drawCube(c.x, c.y, c.letter, '#FFD700', '#B8860B');
@@ -1560,20 +1658,21 @@ function bankValidation(list){
 
             for (const p of players) drawBulldozer(p);
 
+            ctx.restore(); // world bounds
             ctx.restore();
         }
 
         function drawDepositZone(z, idx) {
             const pulse = Math.sin(Date.now() / 300) * 0.15 + 0.85;
             ctx.fillStyle = idx === 0 ? 'rgba(76, 175, 80, 0.13)' : 'rgba(33, 150, 243, 0.13)';
-            ctx.fillRect(z.x, z.y, z.w, z.h);
+            roundedPath(ctx,z.x,z.y,z.w,z.h,10);ctx.fill();
             ctx.strokeStyle = idx === 0 ? `rgba(76, 175, 80, ${pulse})` : `rgba(33, 150, 243, ${pulse})`;
             ctx.lineWidth = 3;
             ctx.setLineDash([8, 4]);
-            ctx.strokeRect(z.x, z.y, z.w, z.h);
+            roundedPath(ctx,z.x,z.y,z.w,z.h,10);ctx.stroke();
             ctx.setLineDash([]);
-            ctx.fillStyle = z.color;
-            ctx.font = 'bold 13px Arial';
+            ctx.fillStyle = idx===0?'#99e67b':'#9ddaff';
+            ctx.font = 'bold 16px Arial';
             ctx.textAlign = 'center';
             const mobile=mobileSolo();
             const title=mode==='insert'?(mobile?'СЛОВО '+(z.row+1):'ИГРОК '+(idx+1)+' · СЛОВО '+(z.row+1)):(mobile?'ТВОЯ ЗОНА':'ЗОНА ИГРОКА '+(idx+1));
@@ -1584,9 +1683,9 @@ function bankValidation(list){
                     const slot=slotRect(z,j);
                     if(j===missing){
                         ctx.fillStyle=z.solved?'rgba(255,255,255,.10)':z.flash?'#802d39':'#1a2636';
-                        ctx.fillRect(slot.x,slot.y,slot.w,slot.h);
+                        roundedPath(ctx,slot.x,slot.y,slot.w,slot.h,6);ctx.fill();
                         ctx.strokeStyle=z.solved?z.color:z.flash?'#ff697d':'#FFD700';
-                        ctx.lineWidth=3;ctx.setLineDash([5,4]);ctx.strokeRect(slot.x,slot.y,slot.w,slot.h);ctx.setLineDash([]);
+                        ctx.lineWidth=3;ctx.setLineDash([5,4]);roundedPath(ctx,slot.x,slot.y,slot.w,slot.h,6);ctx.stroke();ctx.setLineDash([]);
                         if(z.solved){
                             const tile=cubeInSlot(slot);
                             drawCube(tile.x,tile.y,z.entry.letter,z.color,'#263238');
@@ -1605,9 +1704,9 @@ function bankValidation(list){
                 for(let i=0;i<words[idx].length;i++){
                     const slot=slotRect(z,i);
                     if(i<collected[idx].length){drawCube(slot.x,slot.y,collected[idx][i],z.color,'#1a1a2e');continue;}
-                    ctx.fillStyle='rgba(12,30,18,.5)';ctx.fillRect(slot.x,slot.y,slot.w,slot.h);
+                    panel(ctx,slot.x,slot.y,slot.w,slot.h,6,'rgba(12,30,18,.5)');
                     ctx.strokeStyle='#9ac89d';ctx.lineWidth=2;ctx.setLineDash([4,3]);
-                    ctx.strokeRect(slot.x,slot.y,slot.w,slot.h);ctx.setLineDash([]);
+                    roundedPath(ctx,slot.x,slot.y,slot.w,slot.h,6);ctx.stroke();ctx.setLineDash([]);
                     ctx.fillStyle='#e3f2d9';ctx.font='bold 22px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
                     ctx.fillText(words[idx][i],slot.x+slot.w/2,slot.y+slot.h/2+1);ctx.textBaseline='alphabetic';
                 }
@@ -1645,92 +1744,62 @@ function bankValidation(list){
             }
         }
 
-        function drawCube(x, y, letter, fill, stroke) {
-            ctx.fillStyle = 'rgba(0,0,0,0.3)';
-            ctx.fillRect(x + 3, y + 3, TILE, TILE);
-            ctx.fillStyle = fill;
-            ctx.fillRect(x, y, TILE, TILE);
-            ctx.strokeStyle = stroke;
-            ctx.lineWidth = 2;
-            ctx.strokeRect(x, y, TILE, TILE);
-            ctx.fillStyle = '#1a1a2e';
-            ctx.font = 'bold 22px Arial';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(letter, x + TILE / 2, y + TILE / 2 + 2);
-            ctx.textBaseline = 'alphabetic';
+        function drawCube(x,y,letter,fill,stroke){
+            ctx.save();
+            const gold=fill==='#FFD700',base=gold?'#f7bd4c':fill,edge=gold?'#805022':stroke;
+            panel(ctx,x+2,y+4,TILE,TILE,6,'rgba(9,24,16,.39)');
+            panel(ctx,x,y,TILE,TILE,6,base,edge,2);
+            const glaze=ctx.createLinearGradient(x,y,x,y+TILE);
+            glaze.addColorStop(0,'rgba(255,255,255,.25)');glaze.addColorStop(.52,'rgba(255,255,255,.025)');glaze.addColorStop(1,'rgba(54,34,10,.16)');
+            panel(ctx,x+2,y+2,TILE-4,TILE-4,4,glaze);
+            ctx.strokeStyle='rgba(255,255,255,.32)';ctx.lineWidth=1.2;
+            ctx.beginPath();ctx.moveTo(x+7,y+3);ctx.lineTo(x+TILE-7,y+3);ctx.stroke();
+            ctx.fillStyle='#19271d';ctx.font='800 26px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+            ctx.fillText(letter,x+TILE/2,y+TILE/2+1);ctx.restore();
         }
 
-        function drawBulldozer(p) {
-            const cx = p.x + p.w / 2;
-            const cy = p.y + p.h / 2;
-            const r = p.w / 2;
-
-            ctx.save();
-            ctx.translate(cx, cy);
-            ctx.rotate(p.angle);
-
-            ctx.fillStyle = '#1c1c1c';
-            ctx.fillRect(-r - 5, -r + 2, 9, p.h - 4);
-            ctx.fillRect(r - 4, -r + 2, 9, p.h - 4);
-            ctx.strokeStyle = '#333';
-            ctx.lineWidth = 1;
-            for (let ty = -r + 4; ty < r - 2; ty += 5) {
-                ctx.beginPath();
-                ctx.moveTo(-r - 5, ty); ctx.lineTo(-r + 4, ty);
-                ctx.moveTo(r - 4, ty); ctx.lineTo(r + 5, ty);
-                ctx.stroke();
+        function drawBulldozer(p){
+            const cx=p.x+p.w/2,cy=p.y+p.h/2,phase=p.treadPhase||0;
+            const shake=p.rolling?Math.sin(phase*1.1)*.55:0;
+            const blue=p.id===1, dark=blue?'#185582':'#28622b',light=blue?'#70c7f5':'#88d85b';
+            ctx.save();ctx.translate(cx+2,cy+3);ctx.rotate(p.angle);
+            panel(ctx,-21,-19,42,42,8,'rgba(9,25,15,.36)');ctx.restore();
+            ctx.save();ctx.translate(cx+shake,cy-shake*.35);ctx.rotate(p.angle+(p.rolling?Math.sin(phase*.42)*.012:0));
+            for(const x of [-21,12]){
+                panel(ctx,x,-15,9,36,3,'#222b2b','#18201f',1.3);
+                ctx.save();roundedPath(ctx,x+1,-14,7,34,2);ctx.clip();
+                for(let y=-19+(phase%5);y<22;y+=5){
+                    panel(ctx,x+1,y,7,3.8,1,'#515a55');
+                    ctx.fillStyle='#69736a';ctx.fillRect(x+2,y+.5,5,.7);
+                }
+                ctx.restore();
             }
-            ctx.fillStyle = p.color;
-            ctx.fillRect(-r + 5, -r + 4, p.w - 10, p.h - 8);
-            ctx.strokeStyle = '#1a1a2e';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(-r + 5, -r + 4, p.w - 10, p.h - 8);
-            ctx.fillStyle = '#263238';
-            ctx.fillRect(-r + 9, -r + 10, p.w - 18, 12);
-            ctx.fillStyle = 'rgba(255,255,255,0.18)';
-            ctx.fillRect(-r + 10, -r + 11, p.w - 20, 4);
-            ctx.fillStyle = '#555';
-            ctx.fillRect(-r + 8, -r + 26, 5, 8);
-            ctx.fillStyle = '#e0e0e0';
-            ctx.beginPath();
-            ctx.moveTo(-r - 6, -r - 2);
-            ctx.quadraticCurveTo(0, -r - 10, r + 6, -r - 2);
-            ctx.lineTo(r + 6, -r + 6);
-            ctx.quadraticCurveTo(0, -r - 2, -r - 6, -r + 6);
-            ctx.closePath();
-            ctx.fill();
-            ctx.strokeStyle = '#888';
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
-            ctx.fillStyle = '#bbb';
-            for (let i = -r + 4; i < r - 2; i += 7) {
-                ctx.fillRect(i, -r - 8, 4, 6);
+            // Hydraulic arms and blade sit in front of the chassis, within the hitbox.
+            for(const x of [-12,9]){
+                panel(ctx,x,-18,4,16,1.3,'#79867e','#3d4844',1);
+                ctx.fillStyle='#c1cdc4';ctx.fillRect(x+1,-17,1,10);
             }
-            const blink = Math.sin(Date.now() / 180) > 0;
-            ctx.fillStyle = blink ? '#FF5252' : '#7a1a1a';
-            ctx.beginPath();
-            ctx.arc(0, -r + 16, 3.5, 0, Math.PI * 2);
-            ctx.fill();
-            if (blink) {
-                ctx.fillStyle = 'rgba(255,82,82,0.35)';
-                ctx.beginPath();
-                ctx.arc(0, -r + 16, 7, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            ctx.fillStyle = '#111';
-            ctx.beginPath();
-            ctx.arc(-r + 6, r - 8, 4, 0, Math.PI * 2);
-            ctx.arc(r - 6, r - 8, 4, 0, Math.PI * 2);
-            ctx.fill();
-
+            panel(ctx,-14,-13,28,33,5,dark,'#173c29',1.5);
+            const paint=ctx.createLinearGradient(-14,-12,14,20);
+            paint.addColorStop(0,light);paint.addColorStop(.48,p.color);paint.addColorStop(1,dark);
+            panel(ctx,-12,-12,24,29,5,paint);
+            panel(ctx,-8,-10,16,6,2,light,dark,1);
+            // Tinted windshield and dashboard roof.
+            polygon(ctx,[[-9,-2],[9,-2],[8,10],[-8,10]],'#1b2b2c','#18392c',1.4);
+            polygon(ctx,[[-7,-1],[7,-1],[5,4],[-7,6]],'#445c58');
+            ctx.fillStyle='rgba(205,240,226,.25)';ctx.fillRect(-6,0,10,1.4);
+            panel(ctx,-5,13,10,4,1.5,'#c74432','#692b20',1);
+            ctx.fillStyle='#ff9881';ctx.fillRect(-3,13.4,6,1);
+            // Steel bucket: bevel, inner face, top rim and wear marks.
+            polygon(ctx,[[-22,-21],[22,-21],[18,-13],[-18,-13]],'#9ba9a4','#343e3b',1.4);
+            polygon(ctx,[[-19,-19],[19,-19],[16,-14],[-16,-14]],'#65736e');
+            ctx.strokeStyle='#e2e8de';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(-20,-20);ctx.lineTo(20,-20);ctx.stroke();
+            ctx.strokeStyle='#bac8c0';ctx.lineWidth=.9;for(const x of [-11,0,11]){ctx.beginPath();ctx.moveTo(x,-18);ctx.lineTo(x,-14.5);ctx.stroke();}
             ctx.restore();
-
             if(!mobileSolo()){
-                ctx.fillStyle = p.color;
-                ctx.font = 'bold 11px Arial';
-                ctx.textAlign = 'center';
-                ctx.fillText(p.name, cx, cy - r - 14);
+                ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+                ctx.lineWidth=3;ctx.strokeStyle='#193522';ctx.strokeText(p.name,cx,cy-30);
+                ctx.fillStyle=light;ctx.fillText(p.name,cx,cy-30);
             }
         }
 
@@ -1857,9 +1926,9 @@ function bankValidation(list){
         // Подбираем свободный выход на клетках, до которых может доехать бульдозер.
         function reachableExitCells(){
             const step=24,half=PLAYER_SIZE/2,solids=playerSolids();
-            const nx=Math.floor((WORLD_W-PLAYER_SIZE)/step)+1,ny=Math.floor((WORLD_H-TOP_MARGIN-PLAYER_SIZE)/step)+1;
-            const p=players[0],sx=clamp(Math.round(p.x/step),0,nx-1),sy=clamp(Math.round((p.y-TOP_MARGIN)/step),0,ny-1);
-            const free=(ix,iy)=>ix>=0&&iy>=0&&ix<nx&&iy<ny&&!solids.some(o=>rectsIntersect({x:ix*step,y:TOP_MARGIN+iy*step,w:PLAYER_SIZE,h:PLAYER_SIZE},o));
+            const nx=Math.floor((WORLD_W-PLAYER_SIZE)/step)+1,ny=Math.floor((WORLD_H-PLAYER_SIZE)/step)+1;
+            const p=players[0],sx=clamp(Math.round(p.x/step),0,nx-1),sy=clamp(Math.round(p.y/step),0,ny-1);
+            const free=(ix,iy)=>ix>=0&&iy>=0&&ix<nx&&iy<ny&&!solids.some(o=>rectsIntersect({x:ix*step,y:iy*step,w:PLAYER_SIZE,h:PLAYER_SIZE},o));
             if(!free(sx,sy))return [];
             const queue=[[sx,sy]],seen=new Set([sy*nx+sx]);
             for(let i=0;i<queue.length;i++){
@@ -1869,14 +1938,14 @@ function bankValidation(list){
                     if(free(ix,iy)&&!seen.has(id)){seen.add(id);queue.push([ix,iy]);}
                 }
             }
-            return queue.map(([x,y])=>({x:x*step+half,y:TOP_MARGIN+y*step+half}));
+            return queue.map(([x,y])=>({x:x*step+half,y:y*step+half}));
         }
         function chooseCampaignExit(){
             const width=136,height=112,p=players[0];
             const candidates=[];
             for(const point of reachableExitCells()){
                 const rect={x:point.x-width/2,y:point.y-height/2,w:width,h:height};
-                if(rect.x<24||rect.y<TOP_MARGIN+18||rect.x+width>WORLD_W-24||rect.y+height>WORLD_H-24)continue;
+                if(rect.x<24||rect.y<18||rect.x+width>WORLD_W-24||rect.y+height>WORLD_H-24)continue;
                 if(Math.hypot(point.x-p.x,point.y-p.y)<300)continue;
                 if(obstacles.some(o=>rectsIntersect(rect,expanded(o,24)))||depositZones.some(z=>rectsIntersect(rect,expanded(z,56)))||rectsIntersect(rect,expanded(warehouse,40))||cubes.some(c=>rectsIntersect(rect,expanded(c,8))))continue;
                 candidates.push(rect);

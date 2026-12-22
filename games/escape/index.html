@@ -2028,11 +2028,7 @@ function freezeHeroResult() {
   heroStatus.textContent = '';
   winText.textContent = `Все 5 уровней пройдены за ${formatResultTime(elapsedMs)}! Осталось жизней: ${lives} из ${MAX_LIVES}.`;
 }
-// URL и публичный ключ проекта уже находятся в конфигурации сайта.
-// Сессии Auth, cookies, IP и аккаунт не используются в запросах рейтинга.
-async function getLeaderboardConfig() {
-  return (await import('../../owner-static/config.js')).config;
-}
+// Публичная конфигурация проекта (тот же ключ, что в owner-static/config.js).\n// Не связываем запросы рейтинга с Auth-сессиями; cookies не отправляются.\nconst HERO_CONFIG = Object.freeze({"url":"https://a6621c1622da5b0289383b7fe049d389.supa.tatnet.cloud","key":"sb_publishable_01HN7YVQtowXWZwS8cKbGYdPs3x0"});\nasync function getLeaderboardConfig() { return HERO_CONFIG; }
 async function leaderboardFetch(path, options = {}) {
   const { url, key } = await getLeaderboardConfig();
   const controller = new AbortController();
@@ -2040,9 +2036,9 @@ async function leaderboardFetch(path, options = {}) {
   try {
     const response = await fetch(url.replace(/\/$/, '') + '/rest/v1/' + path, {
       ...options, signal: controller.signal, credentials: 'omit', cache:'no-store', referrerPolicy:'no-referrer', redirect:'error',
-      headers: { apikey:key, 'Content-Type':'application/json', ...(options.headers || {}) }
+      headers: { apikey:key, ...(options.method === 'POST' ? {'Content-Type':'application/json'} : {}), ...(options.headers || {}) }
     });
-    if (!response.ok) throw new Error('Ranking HTTP ' + response.status);
+    if (!response.ok) { const error = new Error('Ranking HTTP ' + response.status); error.httpStatus = response.status; throw error; }
     return options.method === 'POST' ? null : await response.json();
   } finally { clearTimeout(timeout); }
 }
@@ -2096,9 +2092,10 @@ async function loadRanking() {
     rankPrev.disabled = offset === 0;
     rankNext.disabled = data.length <= PAGE_SIZE;
     document.getElementById('rankPage').textContent = 'Стр. ' + (Math.floor(offset / PAGE_SIZE) + 1);
-  } catch (_) {
+  } catch (error) {
     if (request !== rankRequest) return;
-    rankStatus.textContent = 'Не удалось загрузить рейтинг. Проверьте подключение и повторите попытку.';
+    console.warn('Escape leaderboard read:', error?.message);
+    rankStatus.textContent = 'Не удалось загрузить рейтинг. Проверьте подключение и повторите попытку.' + (error?.httpStatus ? ' Код: ' + error.httpStatus + '.' : '');
     rankRetry.hidden = false;
   }
 }
@@ -2120,8 +2117,9 @@ async function submitHero(event) {
     if (finishedResult !== result || gameState !== 'win') return;
     finishedResult = null;
     openRanking();
-  } catch (_) {
+  } catch (error) {
     if (finishedResult !== result || gameState !== 'win') return;
+    console.warn('Escape leaderboard submit:', error?.message);
     heroStatus.textContent = 'Не удалось сохранить результат. Повторите попытку.';
     submittingHero = false;
     submitHeroBtn.disabled = false;

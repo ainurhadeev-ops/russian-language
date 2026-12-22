@@ -2028,14 +2028,15 @@ function freezeHeroResult() {
   heroStatus.textContent = '';
   winText.textContent = `Все 5 уровней пройдены за ${formatResultTime(elapsedMs)}! Осталось жизней: ${lives} из ${MAX_LIVES}.`;
 }
-// Публичная конфигурация проекта (тот же ключ, что в owner-static/config.js).\n// Не связываем запросы рейтинга с Auth-сессиями; cookies не отправляются.\nconst HERO_CONFIG = Object.freeze({"url":"https://a6621c1622da5b0289383b7fe049d389.supa.tatnet.cloud","key":"sb_publishable_01HN7YVQtowXWZwS8cKbGYdPs3x0"});\nasync function getLeaderboardConfig() { return HERO_CONFIG; }
+// Публичная конфигурация проекта (тот же ключ, что в owner-static/config.js).
+// Не связываем запросы рейтинга с Auth-сессиями; cookies не отправляются.
 async function leaderboardFetch(path, options = {}) {
-  const { url, key } = await getLeaderboardConfig();
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  const { url, key } = {"url":"https://a6621c1622da5b0289383b7fe049d389.supa.tatnet.cloud","key":"sb_publishable_01HN7YVQtowXWZwS8cKbGYdPs3x0"};
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 12000) : null;
   try {
     const response = await fetch(url.replace(/\/$/, '') + '/rest/v1/' + path, {
-      ...options, signal: controller.signal, credentials: 'omit', cache:'no-store', referrerPolicy:'no-referrer', redirect:'error',
+      ...options, ...(controller ? {signal: controller.signal} : {}), credentials: 'omit', cache:'no-store', referrerPolicy:'no-referrer', redirect:'error',
       headers: { apikey:key, ...(options.method === 'POST' ? {'Content-Type':'application/json'} : {}), ...(options.headers || {}) }
     });
     if (!response.ok) { const error = new Error('Ranking HTTP ' + response.status); error.httpStatus = response.status; throw error; }

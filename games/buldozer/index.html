@@ -246,6 +246,23 @@
         #portrait-notice button { margin-top:18px; min-height:44px; padding:10px 24px; color:#fff;
             background:#344756; border:1px solid #637886; border-radius:10px; font-size:16px; cursor:pointer; }
         @media (pointer:coarse) { #start-duel { display:none; } }
+        #campaign-toast { position:fixed; z-index:14; pointer-events:none; bottom:calc(max(8px,env(safe-area-inset-bottom)) + 48px); left:50%; transform:translateX(-50%); width:max-content; max-width:90%; padding:10px 15px; border:1px solid #6ea778; border-radius:12px; color:#f1fff0; background:#152a23ed; font:600 16px Arial,sans-serif; text-align:center; }
+        #campaign-victory { position:fixed; inset:0; z-index:110; display:grid; place-items:safe center; overflow:auto; padding:16px; background:#0a1322ec; font:16px Arial,sans-serif; color:#f0f3f5; }
+        #campaign-victory .menu-panel { margin:auto; }
+        #campaign-victory label { display:block; text-align:left; font-weight:600; margin:18px 0 7px; }
+        #hero-name { width:100%; min-height:46px; border:1px solid #637886; border-radius:9px; color:#fff; background:#101a28; padding:10px; font-size:16px; }
+        #hero-note { text-align:left; font-size:14px; margin:9px 0 12px; }
+        #hero-status, #rank-status, #solo-bank-status, #rank-bank-status { min-height:1.2em; color:#b8ceda; font-size:14px; margin:8px 0; }
+        #rank-table { width:100%; border-collapse:collapse; text-align:left; table-layout:fixed; font:15px Arial,sans-serif; font-variant-numeric:tabular-nums; }
+        #rank-table th,#rank-table td { border-bottom:1px solid #425969; padding:11px 6px; overflow-wrap:anywhere; }
+        #rank-table th { color:#bcd5e0; position:sticky; top:0; background:#182636; }
+        #rank-table th:first-child { width:17%; } #rank-table th:last-child { width:34%; text-align:right; } #rank-table td:last-child { text-align:right; }
+        .rank-stepper { display:flex; gap:8px; align-items:center; justify-content:space-between; margin:12px 0; }
+        .rank-stepper button { width:auto; padding:10px 12px; min-height:44px; font-size:14px; }
+        .rank-stepper span { font-size:14px; }
+        #rank-prev:disabled,#rank-next:disabled,#hero-submit:disabled { opacity:.48; cursor:default; }
+        #hero-submit { margin-top:12px; }
+        @media(max-width:350px){#rank-table th,#rank-table td{padding:9px 3px;font-size:13px}}
         @media (max-height:430px) {
             #start-menu { padding:8px; }
             .menu-panel { padding:18px; }
@@ -262,8 +279,9 @@
                 <h1>Бульдозер-словесник</h1>
                 <p>Собирай слова, толкай кубики с буквами и добирайся до своей зоны.</p>
                 <div class="menu-actions">
-                    <button class="menu-button-row solo" id="start-single" type="button" onclick="showModeMenu(1)">Одиночная тренировка<small>Один игрок · сенсорное управление или WASD</small></button>
+                    <button class="menu-button-row solo" id="start-single" type="button" onclick="showModeMenu(1)">Одиночная игра<small>5 уровней · по 3 слова</small></button>
                     <button class="menu-button-row duel" id="start-duel" type="button" onclick="showModeMenu(2)">Игра вдвоём<small>Два игрока · WASD и стрелки</small></button>
+                    <button class="menu-button-row" type="button" onclick="showRankBanks()">Рейтинг героев</button>
                     <button class="menu-button-row" type="button" onclick="showMenuSettings()">Настройки</button>
                 </div>
                 
@@ -281,8 +299,26 @@
             </section>
             <section id="bank-menu" hidden>
                 <h2>Выбери банк слов</h2>
+                <p id="solo-bank-status" role="status" aria-live="polite"></p>
                 <div class="menu-actions bank-scroll" id="bank-choices"></div>
-                <div class="menu-actions"><button class="menu-button-row" type="button" onclick="showModeMenu()">← Назад</button></div>
+                <button class="menu-button-row" id="solo-bank-retry" type="button" hidden onclick="retryBanks()">Повторить загрузку</button>
+                <div class="menu-actions"><button class="menu-button-row" type="button" onclick="backFromBankMenu()">← Назад</button></div>
+            </section>
+            <section id="rank-bank-menu" hidden>
+                <h2>Рейтинг героев</h2>
+                <p id="rank-bank-status" role="status" aria-live="polite">Выбери банк слов</p>
+                <div id="rank-bank-choices" class="menu-actions bank-scroll"></div>
+                <button class="menu-button-row" id="rank-bank-retry" type="button" hidden onclick="retryBanks()">Повторить загрузку</button>
+                <div class="menu-actions"><button class="menu-button-row" type="button" onclick="showMainMenu()">← Назад</button></div>
+            </section>
+            <section id="rank-list-menu" hidden>
+                <h2>Рейтинг героев</h2>
+                <p id="rank-bank-name"></p>
+                <p id="rank-status" role="status" aria-live="polite"></p>
+                <div class="bank-scroll"><table id="rank-table" hidden><thead><tr><th>Место</th><th>Герой</th><th>Время</th></tr></thead><tbody id="rank-rows"></tbody></table></div>
+                <div class="rank-stepper" id="rank-stepper" hidden><button class="menu-button-row" id="rank-prev" type="button">Назад</button><span id="rank-page"></span><button class="menu-button-row" id="rank-next" type="button">Далее</button></div>
+                <button class="menu-button-row" id="rank-retry" type="button" hidden>Повторить загрузку</button>
+                <div class="menu-actions"><button class="menu-button-row" type="button" onclick="showRankBanks()">К банкам слов</button><button class="menu-button-row" type="button" onclick="showMainMenu()">В меню</button></div>
             </section>
             <section id="banks-settings" hidden>
                 <h2>Банки слов</h2>
@@ -318,6 +354,21 @@
     <div id="portrait-notice" hidden><article role="dialog" aria-modal="true" aria-labelledby="portrait-title"><div class="rotate-icon" aria-hidden="true">↻ 📱</div><h2 id="portrait-title">Поверни телефон вертикально</h2><p>Игра приостановлена. Продолжится после поворота.</p><button id="portrait-menu-btn" type="button">В меню</button></article></div>
     <div id="touch-notice" hidden><article role="dialog" aria-modal="true" aria-labelledby="touch-notice-title"><h2 id="touch-notice-title">Полный экран</h2><p id="touch-notice-text"></p><button id="touch-notice-close" type="button">Понятно</button></article></div>
     <div id="msg"></div>
+    <div id="campaign-toast" role="status" aria-live="polite" hidden></div>
+    <div id="campaign-victory" hidden>
+        <section class="menu-panel" role="dialog" aria-modal="true" aria-labelledby="campaign-win-title">
+            <h1 id="campaign-win-title">🏆 Победа!</h1>
+            <p id="campaign-win-summary"></p>
+            <form id="hero-form">
+                <label for="hero-name">Псевдоним в рейтинге героев</label>
+                <input id="hero-name" type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Например, Строитель" aria-describedby="hero-note">
+                <p id="hero-note">Результат и псевдоним увидят все игроки. Не указывай настоящие имена или контакты. Если поле пустое, будет выбран игровой псевдоним.</p>
+                <button class="menu-button-row solo" id="hero-submit" type="submit">Опубликовать результат</button>
+            </form>
+            <p id="hero-status" role="status" aria-live="polite"></p>
+            <div class="menu-actions"><button class="menu-button-row" id="hero-restart" type="button">Играть снова</button><button class="menu-button-row" type="button" onclick="returnToMenu()">В главное меню</button></div>
+        </section>
+    </div>
 
     <div id="settings-modal">
         <div id="settings-content">
@@ -365,6 +416,8 @@
         const TILE = 40;
         const GAP_SIZE = 56; // 8 extra units on every side of a 40-unit cube
         const ROUND_WORDS = 3;
+        const CAMPAIGN_LEVELS = 5;
+        const CAMPAIGN_WORDS = CAMPAIGN_LEVELS * ROUND_WORDS;
         const PLAYER_SIZE = 44;
         const MOVE_SPEED = 4.375; // +25% относительно 3.5
         const TOP_MARGIN = 56;
@@ -383,6 +436,8 @@
         let warehouseCooldown;
         let camera;
         let gameWon = false;
+        let campaign = null;
+        let finishedCampaign = null;
         let winner = null;
         let particles = [];
         let decor;
@@ -558,7 +613,7 @@
                 const value=await response.json(),error=bankValidation(value);
                 if(error)throw Error(error);
                 insertBanks=value;insertReady=true;
-            }catch{}finally{insertLoading=false;updateBankButtons();renderBankList();}
+            }catch{}finally{insertLoading=false;updateBankButtons();renderBankList();renderPlayBanks();renderRankBanks();}
         }
 
         function retryBanks(){if(!bankReady)loadWordBank();if(!insertReady)loadInsertBanks();}
@@ -683,13 +738,14 @@ function bankValidation(list){
         }
 
         function chooseGaps() {
+            if(campaign)return [campaign.plan[campaign.level-1]];
             if(playerCount===1)return [uniqueGaps(selectedBank).slice(0,ROUND_WORDS)];
             const pairs=gapPairs(selectedBank).slice(0,ROUND_WORDS);
             return [pairs.map(p=>p[0]),pairs.map(p=>p[1])];
         }
 
         function canPlayBank(id,count){
-            return insertReady&&(count===1?uniqueGaps(id).length>=ROUND_WORDS:gapPairs(id).length>=ROUND_WORDS);
+            return insertReady&&(count===1?uniqueGaps(id).length>=CAMPAIGN_WORDS:gapPairs(id).length>=ROUND_WORDS);
         }
 
         function slotRect(z,index){
@@ -774,6 +830,8 @@ function bankValidation(list){
 
         function createLevel() {
             resetGameClock();resetTouch();touchHintSeen=false;
+            if(campaign){campaign.exitOpen=false;campaign.exit=null;campaign.noticeTicks=0;}
+            document.getElementById('campaign-toast').hidden=true;
             collected = [[], []];
             const gaps=mode==='insert'?chooseGaps():null;
             words=mode==='collect'?chooseWords():[];
@@ -964,6 +1022,10 @@ function bankValidation(list){
                 });
             }
 
+            if(campaign){
+                campaign.exit=chooseCampaignExit();
+                showCampaignToast('Уровень '+campaign.level+' из '+CAMPAIGN_LEVELS,150);
+            }
             camera = { x: 0, y: 0, scale: 1, offsetX: 0, offsetY: 0 };
             updateCamera();
             updateHUD();
@@ -973,7 +1035,7 @@ function bankValidation(list){
             if (screen !== 'playing' || settingsOpen || touchNoticeOpen || mobileLandscape() || e.target?.matches?.('input, textarea, select, button, a')) return;
             keys[e.code] = true;
             if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
-            if (e.code === 'KeyR' && !e.repeat) createLevel();
+            if (e.code === 'KeyR' && !e.repeat) { if(campaign)restartCampaign();else createLevel(); }
         });
         document.addEventListener('keyup', (e) => { keys[e.code] = false; });
         window.addEventListener('blur', () => { keys = {}; resetTouch(); });
@@ -1200,8 +1262,14 @@ function bankValidation(list){
                         collected[z.owner].push(c.letter);
                         spawnParticles(c.x+TILE/2,c.y+TILE/2,z.color);
                         if(collected[z.owner].length===ROUND_WORDS){
-                            gameWon=true;winner=players[z.owner];
-                            showMessage('🎉 Победа!<div class="sub">'+winner.name+' восстановил все 3 слова!</div>');
+                            if(campaign){
+                                campaign.exitOpen=true;
+                                showCampaignToast('Все слова восстановлены! Найди открытый выезд.',240);
+                                spawnParticles(campaign.exit.x+campaign.exit.w/2,campaign.exit.y+campaign.exit.h/2,'#90ef9d');
+                            }else{
+                                gameWon=true;winner=players[z.owner];
+                                showMessage('🎉 Победа!<div class="sub">'+winner.name+' восстановил все 3 слова!</div>');
+                            }
                             return;
                         }
                         break;
@@ -1277,6 +1345,10 @@ function bankValidation(list){
 
         function update() {
             if (gameWon) return;
+            if(campaign){
+                campaign.ticks++;
+                if(campaign.noticeTicks>0&&--campaign.noticeTicks===0)document.getElementById('campaign-toast').hidden=true;
+            }
 
             for (const p of players) {
                 let dx = 0, dy = 0;
@@ -1301,6 +1373,7 @@ function bankValidation(list){
             updateCubes();
             updateWarehouse();
             checkDeposit();
+            if(campaign&&checkCampaignExit())return;
 
             for (let i = particles.length - 1; i >= 0; i--) {
                 const p = particles[i];
@@ -1390,6 +1463,7 @@ function bankValidation(list){
             if(mode==='insert')for(const z of depositZones){if(zoneOnScreen(z))drawDepositZone(z,z.owner);}
             else for (let i = 0; i < playerCount; i++) if(zoneOnScreen(depositZones[i]))drawDepositZone(depositZones[i], i);
             drawWarehouse();
+            if(campaign?.exit&&zoneOnScreen(campaign.exit))drawCampaignExit();
 
             // Вспышка магнита (короткая)
             if (magnetFlash > 0) {
@@ -1658,16 +1732,17 @@ function bankValidation(list){
                 if(error){alert(error);return;}
                 customWords=[w1,w2];
             }
-            closeSettings();createLevel();
+            closeSettings();if(campaign)restartCampaign();else createLevel();
         }
 
-        const menuPages=['main-menu','mode-menu','bank-menu','menu-settings','banks-settings'];
+        const menuPages=['main-menu','mode-menu','bank-menu','menu-settings','banks-settings','rank-bank-menu','rank-list-menu'];
         function showPage(id){for(const page of menuPages)document.getElementById(page).hidden=page!==id;}
-        function showMainMenu(){showPage('main-menu');}
+        function showMainMenu(){rankRequest++;showPage('main-menu');}
         function showMenuSettings(){showPage('menu-settings');}
         function showModeMenu(count=chosenCount){
             chosenCount=count;
-            document.getElementById('mode-menu-title').textContent=count===1?'Одиночная тренировка':'Игра вдвоём';
+            if(count===1){showBankMenu();return;}
+            document.getElementById('mode-menu-title').textContent='Игра вдвоём';
             showPage('mode-menu');updateBankButtons();
         }
         function showBanksSettings(){renderBankList();showPage('banks-settings');}
@@ -1682,22 +1757,35 @@ function bankValidation(list){
                 item.append(name,count);list.appendChild(item);
             }
         }
-        function showBankMenu(){
-            if(!insertReady)return;
-            showPage('bank-menu');
-            const list=document.getElementById('bank-choices');list.replaceChildren();
-            for(const bank of [{id:'mix',name:'Микс всех банков',words:entriesForBank('mix')},...insertBanks]){
+        function bankOptions(forCampaign=true){
+            // Микс имеет собственный рейтинг, только если реально объединяет банки.
+            const includeMix=!forCampaign||insertBanks.length>1;
+            return [...(includeMix?[{id:'mix',name:'Микс всех банков',words:entriesForBank('mix')}]:[]),...insertBanks];
+        }
+        function getBankName(id){return id==='mix'?'Микс всех банков':(insertBanks.find(b=>b.id===id)?.name||id);}
+        function distinctWordCount(id){return new Set(entriesForBank(id).map(entry=>entry.word)).size;}
+        function backFromBankMenu(){if(chosenCount===1)showMainMenu();else showModeMenu(2);}
+        function showBankMenu(){showPage('bank-menu');renderPlayBanks();}
+        function renderPlayBanks(){
+            const list=document.getElementById('bank-choices'),status=document.getElementById('solo-bank-status');
+            list.replaceChildren();
+            document.getElementById('solo-bank-retry').hidden=insertReady||insertLoading;
+            if(!insertReady){status.textContent=insertLoading?'Загрузка банков слов…':'Банки недоступны. Повтори загрузку.';return;}
+            status.textContent=chosenCount===1?'Кампания: 5 уровней по 3 слова без повторов.':'';
+            for(const bank of bankOptions(chosenCount===1)){
                 const button=document.createElement('button');
                 button.type='button';button.className='menu-button-row';button.textContent=bank.name;
-                const available=canPlayBank(bank.id,chosenCount);
+                const available=canPlayBank(bank.id,chosenCount),count=distinctWordCount(bank.id);
                 button.disabled=!available;
-                const count=document.createElement('small');count.textContent=bank.words.length+' слов'+(!available?(chosenCount===1?' · Нужно 3 разных слова':' · Нужны 3 пары разных слов одинаковой длины'):'');
-                button.appendChild(count);button.addEventListener('click',()=>startGame(chosenCount,'insert',bank.id));
+                const detail=document.createElement('small');detail.textContent=count+' уникальных слов'+(!available?(chosenCount===1?' · Нужно не менее 15':' · Нужны 3 пары разных слов одинаковой длины'):'');
+                button.appendChild(detail);button.addEventListener('click',()=>startGame(chosenCount,'insert',bank.id));
                 list.appendChild(button);
             }
         }
         function returnToMenu(){
             screen='menu';unlockPortrait();touchNoticeOpen=false;document.getElementById('touch-notice').hidden=true;closeSettings();keys={};
+            campaign=null;finishedCampaign=null;submittingHero=false;
+            document.getElementById('campaign-victory').hidden=true;document.getElementById('campaign-toast').hidden=true;
             document.getElementById('hud').hidden=true;
             document.getElementById('settings-btn').hidden=true;
             document.getElementById('game-menu-btn').hidden=true;
@@ -1709,6 +1797,9 @@ function bankValidation(list){
             if(![1,2].includes(count))return;
             if(newMode==='collect'?!bankReady:!canPlayBank(bank,count))return;
             playerCount=count;chosenCount=count;mode=newMode;selectedBank=bank;
+            campaign=count===1&&newMode==='insert'?makeCampaign(bank):null;
+            finishedCampaign=null;submittingHero=false;
+            document.getElementById('campaign-victory').hidden=true;
             if(mode==='collect'&&validateWordPair(customWords[0],customWords[1],playerCount))customWords=['',''];
             keys={};screen='playing';
             document.getElementById('start-menu').hidden=true;
@@ -1717,6 +1808,154 @@ function bankValidation(list){
             // Вход по нажатию пользователя, без навязчивого окна на iPhone.
             if(mobileSolo()&&!mobileLandscape())enterMobileFullscreen(false);
         }
+
+        // ===== Кампания: план из 15 уникальных слов, пять независимых карт =====
+        function makeCampaign(bank){
+            const pool=uniqueGaps(bank).slice(0,CAMPAIGN_WORDS);
+            if(pool.length!==CAMPAIGN_WORDS)throw Error('Для кампании нужно 15 уникальных слов');
+            return {bankId:bank,bankName:getBankName(bank),level:1,plan:Array.from({length:CAMPAIGN_LEVELS},(_,i)=>pool.slice(i*ROUND_WORDS,(i+1)*ROUND_WORDS)),ticks:0,exit:null,exitOpen:false,noticeTicks:0};
+        }
+        function restartCampaign(){
+            if(!campaign)return;
+            const bank=campaign.bankId;
+            if(!canPlayBank(bank,1)){returnToMenu();showBankMenu();return;}
+            campaign=makeCampaign(bank);finishedCampaign=null;submittingHero=false;
+            document.getElementById('campaign-victory').hidden=true;
+            keys={};createLevel();
+        }
+        function showCampaignToast(message,ticks=180){
+            if(!campaign)return;
+            const el=document.getElementById('campaign-toast');el.textContent=message;el.hidden=false;campaign.noticeTicks=ticks;
+        }
+        // Подбираем свободный выход на клетках, до которых может доехать бульдозер.
+        function reachableExitCells(){
+            const step=24,half=PLAYER_SIZE/2,solids=playerSolids();
+            const nx=Math.floor((WORLD_W-PLAYER_SIZE)/step)+1,ny=Math.floor((WORLD_H-TOP_MARGIN-PLAYER_SIZE)/step)+1;
+            const p=players[0],sx=clamp(Math.round(p.x/step),0,nx-1),sy=clamp(Math.round((p.y-TOP_MARGIN)/step),0,ny-1);
+            const free=(ix,iy)=>ix>=0&&iy>=0&&ix<nx&&iy<ny&&!solids.some(o=>rectsIntersect({x:ix*step,y:TOP_MARGIN+iy*step,w:PLAYER_SIZE,h:PLAYER_SIZE},o));
+            if(!free(sx,sy))return [];
+            const queue=[[sx,sy]],seen=new Set([sy*nx+sx]);
+            for(let i=0;i<queue.length;i++){
+                const [x,y]=queue[i];
+                for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){
+                    const ix=x+dx,iy=y+dy,id=iy*nx+ix;
+                    if(free(ix,iy)&&!seen.has(id)){seen.add(id);queue.push([ix,iy]);}
+                }
+            }
+            return queue.map(([x,y])=>({x:x*step+half,y:TOP_MARGIN+y*step+half}));
+        }
+        function chooseCampaignExit(){
+            const width=136,height=112,p=players[0];
+            const candidates=[];
+            for(const point of reachableExitCells()){
+                const rect={x:point.x-width/2,y:point.y-height/2,w:width,h:height};
+                if(rect.x<24||rect.y<TOP_MARGIN+18||rect.x+width>WORLD_W-24||rect.y+height>WORLD_H-24)continue;
+                if(Math.hypot(point.x-p.x,point.y-p.y)<300)continue;
+                if(obstacles.some(o=>rectsIntersect(rect,expanded(o,24)))||depositZones.some(z=>rectsIntersect(rect,expanded(z,56)))||rectsIntersect(rect,expanded(warehouse,40))||cubes.some(c=>rectsIntersect(rect,expanded(c,8))))continue;
+                candidates.push(rect);
+            }
+            // Leвая верхняя площадка гарантированно свободна: генератор препятствий работает в центре.
+            return candidates.length?pickWord(candidates):{x:60,y:95,w:width,h:height};
+        }
+        function drawCampaignExit(){
+            const z=campaign.exit,open=campaign.exitOpen,center=z.x+z.w/2;
+            ctx.save();
+            ctx.fillStyle=open?'rgba(85,220,110,.24)':'rgba(255,157,48,.09)';ctx.fillRect(z.x,z.y,z.w,z.h);
+            ctx.strokeStyle=open?'#92ff9e':'#d99c57';ctx.lineWidth=3;ctx.setLineDash(open?[8,4]:[5,5]);ctx.strokeRect(z.x,z.y,z.w,z.h);ctx.setLineDash([]);
+            ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=open?'#deffe0':'#f4c18b';ctx.font='bold 17px Arial';ctx.fillText('ВЫЕЗД',center,z.y+22);
+            ctx.font='bold 12px Arial';ctx.fillText(open?(campaign.level===CAMPAIGN_LEVELS?'ФИНИШ':'УРОВЕНЬ '+(campaign.level+1)):'ЗАКРЫТ',center,z.y+44);
+            ctx.fillStyle=open?'#96f0a3':'#d58038';ctx.fillRect(z.x+10,z.y+60,14,39);ctx.fillRect(z.x+z.w-24,z.y+60,14,39);
+            if(!open){ctx.fillStyle='#ffce78';ctx.fillRect(z.x+24,z.y+73,z.w-48,10);ctx.fillStyle='#624b31';for(let x=z.x+26;x<z.x+z.w-24;x+=16)ctx.fillRect(x,z.y+73,7,10);}
+            else {ctx.font='bold 28px Arial';ctx.fillStyle='#a5ffa6';ctx.fillText('↑',center,z.y+81);}
+            ctx.restore();
+        }
+        function checkCampaignExit(){
+            if(!campaign?.exitOpen||gameWon)return false;
+            const z=campaign.exit,p=players[0],x=p.x+p.w/2,y=p.y+p.h/2;
+            if(x<z.x||x>z.x+z.w||y<z.y||y>z.y+z.h)return false;
+            if(campaign.level<CAMPAIGN_LEVELS){campaign.level++;keys={};createLevel();}
+            else finishCampaign();
+            return true;
+        }
+        function formatCampaignTime(ms){const sec=Math.floor(ms/1000);return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0');}
+        function makeRunId(){
+            if(typeof crypto!=='undefined'&&crypto.randomUUID)return crypto.randomUUID();
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const n=Math.floor(Math.random()*16);return (c==='x'?n:(n&3)|8).toString(16)});
+        }
+        function finishCampaign(){
+            gameWon=true;winner=players[0];keys={};resetTouch();syncTouchUI();resetGameClock();
+            finishedCampaign=Object.freeze({runId:makeRunId(),bankId:campaign.bankId,bankName:campaign.bankName,elapsedMs:Math.max(1,Math.round(campaign.ticks*1000/60))});
+            submittingHero=false;
+            document.getElementById('campaign-toast').hidden=true;
+            document.getElementById('campaign-win-summary').textContent='Стройка пройдена! 5 уровней, 15 слов · '+formatCampaignTime(finishedCampaign.elapsedMs);
+            document.getElementById('hero-name').value='';document.getElementById('hero-name').disabled=false;
+            document.getElementById('hero-submit').disabled=false;document.getElementById('hero-status').textContent='';
+            document.getElementById('campaign-victory').hidden=false;
+        }
+
+        // ===== Рейтинг по банкам; запросы только при открытии или отправке результата =====
+        const RANK_PAGE_SIZE=50;
+        let rankRequest=0,rankOffset=0,rankBank=null,submittingHero=false;
+        async function rankingFetch(path,options={}){
+            const {url,key}={"url":"https://a6621c1622da5b0289383b7fe049d389.supa.tatnet.cloud","key":"sb_publishable_01HN7YVQtowXWZwS8cKbGYdPs3x0"};
+            const controller=typeof AbortController==='function'?new AbortController():null;
+            const timeout=controller?setTimeout(()=>controller.abort(),12000):null;
+            try{
+                const response=await fetch(url.replace(/\/$/,'')+'/rest/v1/'+path,{...options,...(controller?{signal:controller.signal}:{}),credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error',headers:{apikey:key,...(options.method==='POST'?{'Content-Type':'application/json'}:{})}});
+                if(!response.ok)throw Error('Ranking HTTP '+response.status);
+                return options.method==='POST'?null:await response.json();
+            }finally{if(timeout!==null)clearTimeout(timeout);}
+        }
+        function showRankBanks(){rankRequest++;rankBank=null;showPage('rank-bank-menu');renderRankBanks();}
+        function renderRankBanks(){
+            const list=document.getElementById('rank-bank-choices'),status=document.getElementById('rank-bank-status');list.replaceChildren();
+            document.getElementById('rank-bank-retry').hidden=insertReady||insertLoading;
+            if(!insertReady){status.textContent=insertLoading?'Загрузка банков слов…':'Банки недоступны. Повтори загрузку.';return;}
+            status.textContent='Выбери банк слов';
+            for(const bank of bankOptions(true)){
+                const button=document.createElement('button');button.type='button';button.className='menu-button-row';button.textContent=bank.name;
+                button.addEventListener('click',()=>openBankRanking(bank.id,bank.name));list.appendChild(button);
+            }
+        }
+        function openBankRanking(id,name){
+            rankBank={id,name};rankOffset=0;showPage('rank-list-menu');document.getElementById('rank-bank-name').textContent=name;
+            return loadBankRanking();
+        }
+        async function loadBankRanking(){
+            if(!rankBank)return;
+            const request=++rankRequest,bankId=rankBank.id,offset=rankOffset;
+            const status=document.getElementById('rank-status'),rows=document.getElementById('rank-rows'),table=document.getElementById('rank-table'),stepper=document.getElementById('rank-stepper'),retry=document.getElementById('rank-retry');
+            rows.replaceChildren();table.hidden=true;stepper.hidden=true;retry.hidden=true;status.textContent='Загрузка рейтинга…';
+            try{
+                const entries=await rankingFetch('buldozer_hero_results?select=nickname,elapsed_ms&bank_id=eq.'+encodeURIComponent(bankId)+'&order=elapsed_ms.asc,run_id.asc&offset='+offset+'&limit='+(RANK_PAGE_SIZE+1));
+                if(request!==rankRequest)return;
+                if(!Array.isArray(entries))throw Error('Invalid ranking');
+                const page=entries.slice(0,RANK_PAGE_SIZE);
+                page.forEach((entry,i)=>{const tr=document.createElement('tr');for(const value of [offset+i+1,entry.nickname,formatCampaignTime(entry.elapsed_ms)]){const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);}rows.appendChild(tr);});
+                table.hidden=page.length===0;status.textContent=page.length?'':(offset?'На этой странице результатов нет.':'Героев пока нет. Стань первым!');
+                stepper.hidden=offset===0&&entries.length<=RANK_PAGE_SIZE;
+                document.getElementById('rank-prev').disabled=offset===0;document.getElementById('rank-next').disabled=entries.length<=RANK_PAGE_SIZE;
+                document.getElementById('rank-page').textContent='Стр. '+(Math.floor(offset/RANK_PAGE_SIZE)+1);
+            }catch(error){if(request!==rankRequest)return;console.warn('Buldozer ranking read:',error?.message);status.textContent='Не удалось загрузить рейтинг. Проверь подключение.';retry.hidden=false;}
+        }
+        async function submitCampaignHero(event){
+            event.preventDefault();
+            if(!finishedCampaign||!gameWon||submittingHero)return;
+            const result=finishedCampaign,input=document.getElementById('hero-name'),submit=document.getElementById('hero-submit'),status=document.getElementById('hero-status');
+            const nickname=input.value.trim()||'Герой-'+result.runId.slice(0,6).toUpperCase();
+            if(Array.from(nickname).length>32||/[\x00-\x1f\x7f]/.test(nickname)){status.textContent='Введи псевдоним до 32 символов без переносов строк.';return;}
+            submittingHero=true;submit.disabled=true;input.disabled=true;status.textContent='Публикуем результат…';
+            try{
+                await rankingFetch('rpc/submit_buldozer_hero_result',{method:'POST',body:JSON.stringify({p_run_id:result.runId,p_bank_id:result.bankId,p_nickname:nickname,p_elapsed_ms:result.elapsedMs})});
+                if(finishedCampaign!==result)return;
+                returnToMenu();openBankRanking(result.bankId,result.bankName);
+            }catch(error){if(finishedCampaign!==result)return;console.warn('Buldozer ranking submit:',error?.message);status.textContent='Не удалось сохранить результат. Повтори попытку.';submittingHero=false;submit.disabled=false;input.disabled=false;}
+        }
+        document.getElementById('hero-form').addEventListener('submit',submitCampaignHero);
+        document.getElementById('hero-restart').addEventListener('click',restartCampaign);
+        document.getElementById('rank-retry').addEventListener('click',loadBankRanking);
+        document.getElementById('rank-prev').addEventListener('click',()=>{if(rankOffset>=RANK_PAGE_SIZE){rankOffset-=RANK_PAGE_SIZE;loadBankRanking()}});
+        document.getElementById('rank-next').addEventListener('click',()=>{if(!document.getElementById('rank-next').disabled){rankOffset+=RANK_PAGE_SIZE;loadBankRanking()}});
 
         // Физика работает одинаково при любой частоте отрисовки: 60 шагов в секунду.
         const SIM_STEP_MS = 1000 / 60;

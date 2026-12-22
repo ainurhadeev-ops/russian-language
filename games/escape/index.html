@@ -465,6 +465,33 @@
   }
   @media(max-height:500px) { .game-overlay { padding-top:100px; padding-bottom:12px; } .game-dialog { padding:14px; } }
 
+
+  /* Главное меню: постер целиком, без обрезки названия и персонажей. */
+  #startScreen {
+    display:flex; background:radial-gradient(ellipse at 50% 30%, #172b49, #080d1b 80%);
+    padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(12px, env(safe-area-inset-right));
+  }
+  #startScreen[hidden] { display:none; }
+  #startScreen .start-dialog {
+    width:min(100%, 520px); margin:auto; padding:12px; display:grid; gap:16px;
+  }
+  .start-poster { display:block; width:100%; height:auto; border-radius:12px; }
+  .start-menu-content { min-width:0; padding:0 6px 6px; }
+  .start-menu-content h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  .start-menu-content p { margin-bottom:16px; }
+  @media(min-width:800px), (min-width:620px) and (orientation:landscape) {
+    #startScreen .start-dialog {
+      width:min(100%, 1000px); grid-template-columns:minmax(0, 1.65fr) minmax(0, 1fr);
+      align-items:center; gap:20px; padding:16px;
+    }
+    .start-menu-content { padding:8px; }
+  }
+  @media(max-height:500px) and (orientation:landscape) {
+    #startScreen .start-dialog { gap:12px; padding:10px; }
+    .start-menu-content { padding:0; }
+    .start-menu-content p { font-size:13px; line-height:1.35; margin-bottom:10px; }
+  }
+
 </style>
 </head>
 <body>
@@ -516,11 +543,14 @@
 </div>
 
 <div id="startScreen" class="game-overlay">
-  <section class="game-dialog">
-    <h1>5 Keys to Escape</h1>
-    <p>Собери пять ключей, найди дверь и пройди пять уровней. В светящемся укрытии можно передохнуть: враги потеряют тебя из виду. Управление — джойстик в нижней части экрана или WASD / стрелки.</p>
-    <button id="startBtn" type="button">Новая игра</button>
-    <button id="rankingBtn" type="button" class="secondary">Рейтинг героев</button>
+  <section class="game-dialog start-dialog">
+    <img class="start-poster" src="poster.webp" alt="Синий герой убегает от пяти противников к зелёному порталу" width="1672" height="941" fetchpriority="high">
+    <div class="start-menu-content">
+      <h1>5 Keys to Escape</h1>
+      <p>Собери пять ключей, найди дверь и пройди пять уровней. В светящемся укрытии можно передохнуть: враги потеряют тебя из виду. Управление — джойстик в нижней части экрана или WASD / стрелки.</p>
+      <button id="startBtn" type="button">Новая игра</button>
+      <button id="rankingBtn" type="button" class="secondary">Рейтинг героев</button>
+    </div>
   </section>
 </div>
 <div id="rankScreen" class="game-overlay" hidden>

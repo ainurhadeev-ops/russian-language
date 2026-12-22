@@ -16,3 +16,9 @@
 @media(min-width:560px){.home-grid{gap:16px;}.home-tile{min-height:104px;padding:20px 24px;}.home-arrow{font-size:24px;}}
 @media(min-width:900px){.main:has(.home-grid){padding-top:32px;}}
 @media(max-width:350px){.home-grid{gap:8px;}.home-tile{font-size:15px;min-height:78px;padding:11px 9px;}.home-arrow{font-size:17px;}}
+
+/* Обложка игры внутри её кликабельной карточки. */
+.card-with-poster{display:grid;gap:14px;align-items:center}
+.card-poster{display:block;width:100%;height:auto;border-radius:8px}
+.card-details{min-width:0}
+@media(min-width:900px){.card-with-poster{grid-template-columns:minmax(0, 40%) minmax(0,1fr)}}

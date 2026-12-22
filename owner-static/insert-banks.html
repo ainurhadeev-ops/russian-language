@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://ainurhadeev-ops.github.io https://raw.githubusercontent.com https://api.github.com; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Букводозер — редактор банков слов</title>
+<link rel="stylesheet" href="style.css?v=insertbanks2">
+<script type="module" src="insert-banks-page.js?v=2"></script>
+</head><body>
+  <header class="header"><div class="shell header-inner">
+    <a class="brand" href="../"><span class="brand-mark">Аа</span><strong>Русский язык</strong></a>
+    <div class="row"><a href="../games/buldozer/">Вернуться в игру</a><a href="https://russian-language.tatnet.app/#overview">Кабинет автора</a></div>
+  </div></header>
+  <main class="shell main">
+    <div class="gw-heading"><div><h1>Банки слов · Вставь букву</h1><p class="lead">Один банк — один список слов с обозначенными пропусками.</p></div><a class="btn secondary" href="https://ainurhadeev-ops.github.io/russian-language/games/buldozer/index.html?v=11" target="_blank" rel="noopener noreferrer">Открыть игру ↗</a></div>
+    <div class="panel gw-publication">
+      <div class="row"><button id="ib-save" type="button" class="btn" disabled>Сохранить банк</button><button id="ib-publish" type="button" class="btn secondary" disabled>Опубликовать для всех</button></div>
+      <p class="small muted" style="margin-top:12px">Черновик автоматически сохраняется на этом устройстве. После публикации банки станут доступны всем игрокам.</p>
+      <div id="ib-auth" hidden class="note">
+        <label class="field">Ключ доступа GitHub <input id="ib-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512"></label>
+        <p class="small muted">Нужен fine-grained token только для репозитория russian-language с правом Contents: Read and write. Ключ не сохраняется и отправляется только в GitHub. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Создать ключ ↗</a></p>
+        <div class="row"><button id="ib-confirm" type="button" class="btn">Подтвердить публикацию</button><button id="ib-cancel" type="button" class="btn quiet">Отмена</button></div>
+      </div>
+      <div class="row"><button id="ib-export" type="button" class="btn quiet" disabled>Скачать резервную копию</button><button id="ib-reload" type="button" class="btn quiet">Загрузить из GitHub</button></div>
+      <p id="ib-source" role="status" class="small muted">Загрузка…</p>
+      <label class="field">Загрузить сохранённый файл <input id="ib-import" type="file" accept=".json,application/json" disabled></label>
+      <p id="ib-feedback" role="status" class="small muted"></p>
+    </div>
+    <section class="panel section">
+      <div class="gw-heading"><h2>Редактор банков</h2><button id="ib-new" class="btn secondary" type="button" disabled>+ Новый банк</button></div>
+      <label class="field">Выбрать банк<select id="ib-select" disabled></select></label>
+      <div id="ib-form" hidden>
+        <div class="ib-layout">
+          <div>
+            <label class="field">Название банка<input id="ib-title" type="text" maxlength="100"></label>
+            <label class="field">Слова<textarea id="ib-words" rows="12" maxlength="120000" placeholder="отрАсль&#10;стрЕла&#10;акАдемия"></textarea></label>
+            <p class="small muted">Одна заглавная буква в каждом слове — это пропуск. Например, <strong>отрАсль</strong> → отр_сль. Остальные буквы строчные. Слова по одному на строку (или через пробел/запятую), от 2 до 18 букв.</p>
+            <button type="button" class="btn quiet danger" id="ib-delete">Удалить банк</button>
+          </div>
+          <div>
+            <h3>Предпросмотр пропусков</h3>
+            <p class="small muted" id="ib-summary"></p>
+            <div class="ib-preview" id="ib-preview"></div>
+            <p class="small muted">Для дуэли нужна пара разных слов одинаковой длины; остальные слова доступны в одиночной тренировке.</p>
+          </div>
+        </div>
+      </div>
+      <p id="ib-validation" class="small danger" role="status" aria-live="polite"></p>
+      <div class="row"><button id="ib-save-bottom" type="button" class="btn" disabled>Сохранить банк</button><button id="ib-publish-bottom" type="button" class="btn secondary" disabled>Опубликовать для всех</button></div>
+    </section>
+  </main>
+</body></html>

@@ -4,7 +4,7 @@ import {makeRemember,REMEMBER_KEY} from './remember-session.js';
 import {mountDashboard} from './dashboard-view.js';
 import {mountEditor} from './editor-view.js';
 import {mountGameWords} from './game-words-view.js';
-import {mountInsertBanks} from './insert-banks-view.js';
+import {mountInsertBanks} from './insert-banks-view.js?v=2';
 import {mountSentenceBanks} from './sentence-banks-view.js';
 const app=document.getElementById('app');
 // Never present a password form on GitHub Pages or non-HTTPS origins.

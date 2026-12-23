@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Русский язык — авторский ресурс</title>
 <meta name="description" content="Авторские материалы по русскому языку, тренажёры и подготовка к ОГЭ, ЕГЭ и ВПР.">
-<link rel="stylesheet" href="style.css?v=escape-poster-1">
+<meta name="theme-color" content="#f7f8fa">
+<script>
+try { if(localStorage.getItem("russian-language-theme")==="dark") { document.documentElement.dataset.theme="dark"; document.querySelector('meta[name="theme-color"]').content="#111820"; } } catch(_) {}
+</script>
+<link rel="stylesheet" href="style.css?v=theme-1">
 <script defer src="content.js"></script>
 <script defer src="app.js?v=square-jump-1"></script>
 </head>
@@ -14,12 +18,33 @@
 <header class="header">
 <div class="shell header-inner">
 <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true">Аа</span><span><strong id="brand-name">Русский язык</strong><small>Авторский образовательный ресурс</small></span></a>
+<div class="header-controls">
 <button id="menu-button" class="menu-button" aria-expanded="false" aria-controls="navigation">Меню <span aria-hidden="true">☰</span></button>
+<button type="button" class="theme-toggle" id="theme-toggle" aria-label="Тёмная тема" aria-pressed="false" title="Включить тёмную тему"><span aria-hidden="true">☾</span></button>
+</div>
 <nav id="navigation" aria-label="Главное меню"></nav>
 </div>
 </header>
 <main id="main" class="shell main" tabindex="-1"></main>
 <noscript><p class="shell">Для работы навигации и тренажёров необходимо включить JavaScript.</p></noscript>
+<script>
+(function(){
+  const root=document.documentElement, button=document.getElementById("theme-toggle"), icon=button.querySelector("span"), meta=document.querySelector('meta[name="theme-color"]');
+  const key="russian-language-theme";
+  function apply(theme,save){
+    const dark=theme==="dark";
+    root.dataset.theme=dark?"dark":"light";
+    button.setAttribute("aria-pressed",String(dark));
+    button.title=dark?"Включить светлую тему":"Включить тёмную тему";
+    icon.textContent=dark?"☀︎":"☾";
+    meta.content=dark?"#111820":"#f7f8fa";
+    if(save)try{localStorage.setItem(key,dark?"dark":"light")}catch(_){}
+  }
+  apply(root.dataset.theme,false);
+  button.addEventListener("click",()=>apply(root.dataset.theme==="dark"?"light":"dark",true));
+  window.addEventListener("storage",event=>{if(event.key===key||event.key===null)apply(event.newValue,false)});
+})();
+</script>
 </body>
 </html>
 

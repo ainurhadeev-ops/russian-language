@@ -9,20 +9,16 @@
 <script>
 try { if(localStorage.getItem("russian-language-theme")==="dark") { document.documentElement.dataset.theme="dark"; document.querySelector('meta[name="theme-color"]').content="#111820"; } } catch(_) {}
 </script>
-<link rel="stylesheet" href="style.css?v=theme-1">
+<link rel="stylesheet" href="style.css?v=clean-header-1">
 <script defer src="content.js"></script>
-<script defer src="app.js?v=square-jump-1"></script>
+<script defer src="app.js?v=clean-header-1"></script>
 </head>
 <body>
 <a class="skip" href="#main">Перейти к содержанию</a>
 <header class="header">
 <div class="shell header-inner">
 <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true">Аа</span><span><strong id="brand-name">Русский язык</strong><small>Авторский образовательный ресурс</small></span></a>
-<div class="header-controls">
-<button id="menu-button" class="menu-button" aria-expanded="false" aria-controls="navigation">Меню <span aria-hidden="true">☰</span></button>
 <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Тёмная тема" aria-pressed="false" title="Включить тёмную тему"><span aria-hidden="true">☾</span></button>
-</div>
-<nav id="navigation" aria-label="Главное меню"></nav>
 </div>
 </header>
 <main id="main" class="shell main" tabindex="-1"></main>

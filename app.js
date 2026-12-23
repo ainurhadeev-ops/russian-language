@@ -1,8 +1,7 @@
 "use strict";
-const D=window.SITE_DATA, main=document.querySelector("#main"), navigation=document.querySelector("#navigation");
+const D=window.SITE_DATA, main=document.querySelector("#main");
 const E=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const enc=encodeURIComponent, href=(...a)=>"#/"+a.map(enc).join("/"), link=(label,...a)=>'<a href="'+href(...a)+'">'+E(label)+'</a>';
-const nav=[["ОГЭ","exam","oge"],["ЕГЭ","exam","ege"],["ВПР","exam","vpr"],["Школьный курс","school"],["Игры","games"],["Об авторе","about"]];
 let quiz=null;
 const brand=D.site.author||D.site.title; document.querySelector("#brand-name").textContent=brand;document.title=brand+" — русский язык";
 function title(t,desc=""){return '<h1>'+E(t)+'</h1>'+(desc?'<p class="lead">'+E(desc)+'</p>':"")}
@@ -19,8 +18,6 @@ function examTopics(exam,grade){return D.topics.filter(t=>t.exams.includes(exam)
 function readRoute(){try{return location.hash.replace(/^#\/?/,"").split("/").filter(Boolean).map(decodeURIComponent)}catch{return []}}
 function render(){
   const p=readRoute(), [page,a,b,c,d,e]=p;
-  navigation.innerHTML=nav.map(([l,...path])=>'<a href="'+href(...path)+'"'+(path.every((x,i)=>x===p[i])?' aria-current="page"':'')+'>'+E(l)+'</a>').join("");
-  navigation.classList.remove("open");document.querySelector("#menu-button").setAttribute("aria-expanded","false");
   if(page!=="practice")quiz=null;
   // These sections are temporarily unpublished; keep their content and renderers for later.
   if(["trainers","library","products","teachers","account"].includes(page)){location.replace(href());return}
@@ -118,7 +115,6 @@ function renderPractice(key,mode,extra){
   if(old)document.querySelector("#next").onclick=()=>{q.i++;q.checked=false;renderPractice(key,mode);window.scrollTo(0,0)};
 }
 function renderAccount(){main.innerHTML=crumbs([["Личный кабинет",null]])+title("Личный кабинет","Регистрация будет добровольной. Все учебные материалы доступны без аккаунта.")+'<div class="split"><div class="panel content"><h2>Вход и регистрация</h2><p>Подключение аккаунтов запланировано. Пока сайт не отправляет и не сохраняет личные данные, пароли и статистику.</p><fieldset disabled><label class="field">Логин<input autocomplete="off" placeholder="После подключения"></label><label class="field">Пароль<input type="password" placeholder="После подключения"></label><label class="field">ФИО (необязательно)<input placeholder="После подключения"></label><label class="field">Класс<select><option>Выберите класс</option></select></label><label class="field">Город (необязательно)<input placeholder="После подключения"></label><button class="btn" disabled>Создать аккаунт</button></fieldset></div><div class="panel"><h2>Для зарегистрированных пользователей</h2><ul><li>История выполненных заданий</li><li>Результаты тренировок</li><li>Статистика по учебным темам</li><li>Работа над ошибками</li></ul><p class="note small">Эти функции появятся после подключения защищённого серверного сервиса. Сейчас доступны тренировочные результаты в рамках открытой страницы.</p>'+btn("Продолжить без регистрации",href(),true)+'</div></div><p class="small" style="margin-top:24px"><a href="https://russian-language.tatnet.app/">Кабинет автора</a></p>'}
-document.querySelector("#menu-button").addEventListener("click",()=>{const open=navigation.classList.toggle("open");document.querySelector("#menu-button").setAttribute("aria-expanded",String(open))});
 document.querySelector(".skip").addEventListener("click",event=>{event.preventDefault();main.focus();main.scrollIntoView()});
 window.addEventListener("hashchange",render);render();
 

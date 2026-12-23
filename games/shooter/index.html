@@ -137,6 +137,29 @@
     .column textarea { height: 220px; }
     .editor-top input[type=text] { min-width: 0; width: 100%; box-sizing: border-box; }
   }
+
+  /* Иллюстрация только на главном экране, без изменений игрового поля. */
+  #menu { background:radial-gradient(ellipse at 38% 30%, #263753, #101323 85%); gap:18px; justify-content:safe center; }
+  .shooter-poster { display:block; width:min(100%,560px); height:auto; border-radius:12px; pointer-events:none; flex-shrink:0; }
+  .shooter-menu-copy { display:flex; flex-direction:column; align-items:center; gap:12px; width:min(100%,420px); min-width:0; flex-shrink:0; }
+  .shooter-menu-copy h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  #menu button { min-width:min(240px,100%); max-width:100%; }
+  #menu .menu-hint { color:#c1cdde; }
+  @media(min-width:701px) {
+    #menu { flex-direction:row; gap:clamp(12px,2vw,30px); padding:clamp(12px,2vw,24px); }
+    .shooter-poster { width:min(55%,1000px); max-height:100%; object-fit:contain; }
+    .shooter-menu-copy { flex:0 1 420px; }
+  }
+  @media(max-height:550px) and (min-width:701px) {
+    .shooter-menu-copy { gap:8px; }
+    #menu button { padding:8px 14px; min-height:40px; font-size:15px; }
+    #menu .menu-hint { font-size:12px; }
+  }
+  @media(max-width:700px) {
+    #menu { justify-content:safe center; gap:14px; }
+    .shooter-poster { width:min(100%,480px); }
+    .shooter-menu-copy { gap:10px; }
+  }
 </style>
 </head>
 <body>
@@ -145,12 +168,15 @@
 
   <!-- Главное меню -->
   <div id="menu" class="overlay">
+    <img class="shooter-poster" src="poster.webp" alt="Шутер: Спряжения — герой в бирюзовой одежде и летающие слова" width="1672" height="941" fetchpriority="high">
+    <div class="shooter-menu-copy">
     <h1>Шутер: Спряжения</h1>
     <button id="btnSingle">Одиночная игра</button>
     <button id="btnMulti" disabled title="Режим пока не реализован">Мультиплеер — скоро</button>
     <button id="btnSettings">Настройки</button>
     <p class="hint menu-hint">Управление: WASD или стрелки, мышь — прицел, ЛКМ или пробел — выстрел. Стреляй по словам другого спряжения, собирай слова своего.</p>
     <a class="site-back" href="../../#/games">← Все игры</a>
+    </div>
   </div>
 
   <!-- Выбор сложности и списка -->

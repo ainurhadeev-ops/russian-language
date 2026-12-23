@@ -53,7 +53,7 @@ function renderExam(id,b,c,d,e){
   if(grade)cr.push([grade+" класс",mode?base:null]);
   if(id==="vpr"&&!grade){main.innerHTML=crumbs(cr)+title("ВПР","Выберите класс для тематической подготовки.")+grid([4,5,6,7,8,9,10,11].map(g=>card(g+" класс","Учебные темы",href("exam","vpr","grade",g))),"three")+'<p class="note small">Это выбор учебных материалов по классу, а не утверждённый перечень участников ВПР конкретного года.</p>';return}
   if(!mode){
-    const cards=[card("Задания по номерам","Экзаменационные модели по годам",href(...root,"numbers")),card("Тематическая практика","Упражнения по правилам русского языка",href(...root,"topics")),card("Пробные варианты","Тренировочная подборка из общего банка",href(...root,"variants"))];
+    const cards=[card("Задания по номерам",id==="ege"?"Тренажёры по заданиям ЕГЭ":"Экзаменационные модели по годам",href(...root,"numbers")),card("Тематическая практика","Упражнения по правилам русского языка",href(...root,"topics")),card("Пробные варианты","Тренировочная подборка из общего банка",href(...root,"variants"))];
     if(id==="oge")cards.push(card("Изложение","Алгоритмы, тексты и аудиоматериалы",href(...root,"presentation")));
     if(id!=="vpr")cards.push(card("Сочинение","Критерии, структура и практика",href(...root,"essay")));
     cards.push(card("Материалы "+ex.title,"Официальные документы",href(...root,"docs")));
@@ -63,9 +63,16 @@ function renderExam(id,b,c,d,e){
   const pageTitle=names[mode]||"Подготовка";const ts=examTopics(id,grade);let body="";
   if(mode==="topics")body=listTopics(ts);
   else if(mode==="numbers"){
+    const published=id==="ege"?{"12":[{title:"Тренажёр 1223",description:"20 заданий на правописание личных окончаний глаголов и суффиксов причастий.",path:"ege/12/trainer-1223.html"}]}:{};
+    const numbers=Object.keys(published);
+    if(year&&Object.hasOwn(published,year)){
+      main.innerHTML=crumbs([...cr,[pageTitle,href(...root,"numbers")],[year,null]])+title("Задание "+year)+grid(published[year].map(t=>card(t.title,t.description,t.path)));
+      return;
+    }
+    const numberCards=numbers.length?grid(numbers.map(n=>card(n,"Правописание личных окончаний глаголов и суффиксов причастий",href(...root,"numbers",n))),"three"):"";
     const models=ex.numberModels[grade||"all"]||{},years=Object.keys(models).sort().reverse();
-    if(!years.length)body=empty("Связи с номерами заданий ещё не внесены. Их добавим по официальной спецификации нужного года. Пока можно подготовиться по темам.")+'<div class="row section">'+btn("К темам",href(...root,"topics"))+'<a class="btn secondary" href="'+E(ex.official)+'" target="_blank" rel="noopener noreferrer">Официальные материалы</a></div>';
-    else{const current=models[year]||models[years[0]];body='<div class="tabs">'+years.map(y=>'<a href="'+href(...root,"numbers",y)+'" class="'+(current===models[y]?"active":"")+'">'+E(y)+'</a>').join("")+'</div><div class="topic-list">'+Object.entries(current).map(([n,ids])=>'<div class="panel"><h3>Задание '+E(n)+'</h3>'+listTopics(ids.map(topic).filter(Boolean))+'</div>').join("")+'</div>'}
+    if(!years.length)body=numberCards||empty("Связи с номерами заданий ещё не внесены. Их добавим по официальной спецификации нужного года. Пока можно подготовиться по темам.")+'<div class="row section">'+btn("К темам",href(...root,"topics"))+'<a class="btn secondary" href="'+E(ex.official)+'" target="_blank" rel="noopener noreferrer">Официальные материалы</a></div>';
+    else{const current=models[year]||models[years[0]];body=numberCards+'<div class="tabs">'+years.map(y=>'<a href="'+href(...root,"numbers",y)+'" class="'+(current===models[y]?"active":"")+'">'+E(y)+'</a>').join("")+'</div><div class="topic-list">'+Object.entries(current).map(([n,ids])=>'<div class="panel"><h3>Задание '+E(n)+'</h3>'+listTopics(ids.map(topic).filter(Boolean))+'</div>').join("")+'</div>'}
   }else if(mode==="variants")body='<div class="panel"><h3>Тренировочная подборка</h3><p>Задания из общей базы. Это не полный официальный экзаменационный вариант; номера, время и критерии экзамена не имитируются.</p>'+ (ts.length?'<div class="row">'+btn("С объяснениями",href("practice","exam-"+id+(grade?"-"+grade:""),"learning"))+btn("Проверка в конце",href("practice","exam-"+id+(grade?"-"+grade:""),"test"),true)+'</div>':empty("Пока нет заданий для выбранного класса."))+'</div>';
   else if(mode==="docs")body='<div class="panel"><p>Структуру, номера заданий и критерии необходимо сверять с документами соответствующего года.</p><a class="btn secondary" target="_blank" rel="noopener noreferrer" href="'+E(ex.official)+'">Официальный источник ↗</a></div>';
   else{const materials=D.materials.filter(m=>m.audience==="students"&&m.exam===id&&m.category===mode);body=materials.length?materials.map(m=>'<article class="panel content"><h2>'+E(m.title)+'</h2><p class="prewrap">'+E(m.body)+'</p></article>').join(""):empty("Авторские материалы для этого раздела пока не опубликованы.")}

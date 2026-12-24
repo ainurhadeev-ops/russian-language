@@ -13,6 +13,7 @@
 .home-tile{min-width:0;min-height:84px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:15px 12px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);text-decoration:none!important;font-size:clamp(16px,3.8vw,25px);font-weight:700;line-height:1.2;overflow-wrap:anywhere;}
 .home-arrow{flex:none;color:var(--accent);font-size:20px;font-weight:400;}
 .home-tile:hover{border-color:var(--accent);background:var(--hover);}
+.home-grid>.home-tile:last-child:nth-child(odd){grid-column:1/-1;}
 .main:has(.home-grid){padding-top:22px;}
 @media(min-width:560px){.home-grid{gap:16px;}.home-tile{min-height:104px;padding:20px 24px;}.home-arrow{font-size:24px;}}
 @media(min-width:900px){.main:has(.home-grid){padding-top:32px;}}

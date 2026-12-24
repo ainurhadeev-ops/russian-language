@@ -41,9 +41,19 @@ function render(){
   else if(page==="teachers"||page==="products"){const isTeacher=page==="teachers", items=isTeacher?D.materials.filter(m=>m.audience==="teachers"):D.products;main.innerHTML=crumbs([[isTeacher?"Учителям":"Мои продукты",a?href(page):null],...(a?[[items.find(x=>x.id===a)?.title||"Материал",null]]:[])])+title(a?(items.find(x=>x.id===a)?.title||"Материал"):(isTeacher?"Учителям":"Мои продукты"),a?"":isTeacher?"Методические разработки и учебные материалы.":"Авторские курсы, пособия и интерактивные разработки.")+(a?('<article class="panel prewrap content">'+E(items.find(x=>x.id===a)?.body||"Материал не найден.")+'</article>'):items.length?grid(items.map(m=>card(m.title,m.description||m.category||"",href(page,m.id)))):empty("Этот раздел пока не наполнен. Авторские материалы появятся здесь после публикации."))}
   else if(page==="materials"){
     const items=(D.materials||[]).filter(m=>m.audience==="additional");
-    const item=a?items.find(m=>m.id===a):null;
-    if(a){main.innerHTML=crumbs([["Дополнительные материалы",href("materials")],[item?.title||"Материал",null]])+title(item?.title||"Материал не найден")+(item?'<article class="panel prewrap content">'+E(item.body||"")+'</article>':empty("Материал не найден."))}
-    else{main.innerHTML=crumbs([["Дополнительные материалы",null]])+title("Дополнительные материалы")+(items.length?grid(items.map(m=>card(m.title,m.description||m.category||"",href("materials",m.id)))):empty("Материалы пока не добавлены."))}
+    const colorings=items.filter(m=>m.category==="Раскраски");
+    const other=items.filter(m=>m.category!=="Раскраски");
+    if(a==="colorings"){
+      const item=b?colorings.find(m=>m.id===b):null;
+      const path=[["Дополнительные материалы",href("materials")],["Раскраски",b?href("materials","colorings"):null]];
+      if(b)main.innerHTML=crumbs([...path,[item?.title||"Материал",null]])+title(item?.title||"Материал не найден")+(item?'<article class="panel prewrap content">'+E(item.body||"")+'</article>':empty("Материал не найден."));
+      else main.innerHTML=crumbs(path)+title("Раскраски")+(colorings.length?grid(colorings.map(m=>card(m.title,m.description||"",href("materials","colorings",m.id)))):empty("Раскраски пока не добавлены."));
+    }else if(a){
+      const item=other.find(m=>m.id===a);
+      main.innerHTML=crumbs([["Дополнительные материалы",href("materials")],[item?.title||"Материал",null]])+title(item?.title||"Материал не найден")+(item?'<article class="panel prewrap content">'+E(item.body||"")+'</article>':empty("Материал не найден."));
+    }else{
+      main.innerHTML=crumbs([["Дополнительные материалы",null]])+title("Дополнительные материалы")+grid([card("Раскраски","",href("materials","colorings")),...other.map(m=>card(m.title,m.description||m.category||"",href("materials",m.id)))]);
+    }
   }
   else if(page==="about"){main.innerHTML=crumbs([["Об авторе",null]])+title("Об авторе")+'<div class="panel content">'+(D.site.author?'<h2>'+E(D.site.author)+'</h2>':'<p class="muted">Имя автора будет добавлено после согласования.</p>')+'<p>Персональный образовательный ресурс по русскому языку. Учебные материалы и продукты будут публиковаться здесь.</p></div>'}
   else if(page==="account"){renderAccount()}

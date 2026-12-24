@@ -32,3 +32,13 @@
 .theme-toggle[aria-pressed=true]{background:var(--accent-soft);}
 @media(max-width:899px){.header-inner .brand{flex:1 1 0;}.header-inner .brand>span:last-child{min-width:0;overflow-wrap:anywhere;}}
 
+
+/* Coloring pages: preview the original without cropping; download the identical source file. */
+.coloring-card{display:flex;flex-direction:column;gap:14px;padding:12px;}
+.coloring-preview{display:block;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff;}
+.coloring-preview img{display:block;width:100%;height:auto;object-fit:contain;}
+.coloring-info{display:flex;flex:1;flex-direction:column;gap:6px;padding:0 3px 3px;}
+.coloring-info h3,.coloring-info p{margin:0;}
+.coloring-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:8px;}
+.coloring-actions .btn{flex:1 1 auto;}
+@media(min-width:560px){.coloring-card{padding:16px;}}

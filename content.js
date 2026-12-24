@@ -23,6 +23,62 @@ window.SITE_DATA = {
     {"id":"punct-001","topicId":"homogeneous","type":"single","prompt":"В каком предложении необходима запятая перед выделенным союзом?","options":["Мы читали И писали.","День был холодный НО солнечный.","На столе лежали книги И тетради."],"answer":"2","explanation":"Перед противительным союзом НО между однородными определениями ставится запятая. При одиночном И между однородными членами её нет.","source":"Тренировочный пример"},
     {"id":"punct-002","topicId":"homogeneous","type":"input","prompt":"Сколько запятых необходимо поставить в предложении: «В саду росли яблони груши и вишни»?","answer":"1","explanation":"Запятая отделяет однородные члены яблони и груши. Перед одиночным И запятая не нужна.","source":"Тренировочный пример"}
   ],
-  "materials":[],
+  "materials":[
+    {
+      "id": "lexica-5",
+      "title": "5 класс, Лексика",
+      "audience": "additional",
+      "category": "Раскраски",
+      "image": "materials/colorings/lexica-5.webp",
+      "filename": "5 класс, Лексика.webp",
+      "width": 1536,
+      "height": 1024,
+      "sizeBytes": 168754
+    },
+    {
+      "id": "sn-stn-5",
+      "title": "5 класс, СН и СТН",
+      "audience": "additional",
+      "category": "Раскраски",
+      "image": "materials/colorings/sn-stn-5.webp",
+      "filename": "5 класс, СН и СТН.webp",
+      "width": 1536,
+      "height": 1024,
+      "sizeBytes": 352822
+    },
+    {
+      "id": "secret-santa",
+      "title": "Тайный Санта",
+      "audience": "additional",
+      "category": "Раскраски",
+      "image": "materials/colorings/secret-santa.webp",
+      "filename": "Тайный Санта.webp",
+      "width": 1536,
+      "height": 1024,
+      "sizeBytes": 244712
+    },
+    {
+      "id": "robinson-crusoe",
+      "title": "Робинзон Крузо",
+      "audience": "additional",
+      "category": "Раскраски",
+      "image": "materials/colorings/robinson-crusoe.webp",
+      "filename": "Робинзон Крузо.webp",
+      "width": 1536,
+      "height": 1024,
+      "sizeBytes": 259752
+    },
+    {
+      "id": "penguin-square",
+      "title": "Городская площадь пингвинов",
+      "audience": "additional",
+      "category": "Раскраски",
+      "image": "materials/colorings/penguin-square.webp",
+      "filename": "Городская площадь пингвинов.webp",
+      "width": 1536,
+      "height": 1024,
+      "sizeBytes": 237816
+    }
+  ],
   "products":[]
 };

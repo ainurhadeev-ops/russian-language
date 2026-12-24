@@ -89,7 +89,7 @@ function renderExam(id,b,c,d,e){
   else if(mode==="numbers"){
     const published=id==="ege"?{
       "12":{label:"Правописание личных окончаний глаголов и суффиксов причастий",trainers:[{title:"Тренажёр 1223",description:"20 заданий на правописание личных окончаний глаголов и суффиксов причастий.",path:"ege/12/trainer-1223.html"}]},
-      "13":{label:"НЕ и НИ с частями речи",trainers:[{title:"Тренажёр 13.1",description:"5 заданий на слитное и раздельное написание НЕ.",path:"ege/13/trainer-13-1.html"}]}
+      "13":{label:"НЕ и НИ с частями речи",trainers:[{title:"Тренажёр 13.1",description:"5 заданий на слитное и раздельное написание НЕ.",path:"ege/13/trainer-13-1.html"},{title:"Тренажёр 13.2",description:"36 заданий на слитное и раздельное написание НЕ и НИ.",path:"ege/13/trainer-13-2.html"}]}
     }:{};
     const numbers=Object.keys(published);
     if(year&&Object.hasOwn(published,year)){

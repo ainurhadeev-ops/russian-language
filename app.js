@@ -70,6 +70,10 @@ function render(){
   else{main.innerHTML=title("Раздел не найден")+btn("На главную",href())}
   main.focus({preventScroll:true});window.scrollTo(0,0);
 }
+const egePublished={
+      "12":{label:"Правописание личных окончаний глаголов и суффиксов причастий",trainers:[{title:"Тренажёр 1223",description:"20 заданий на правописание личных окончаний глаголов и суффиксов причастий.",path:"ege/12/trainer-1223.html"}]},
+      "13":{label:"НЕ и НИ с частями речи",theory:{title:"Теория",description:"Алгоритм выполнения, правила написания НЕ и НИ и сложные случаи.",path:"ege/13/theory.html"},trainers:[{title:"Тренажёр 13.1",description:"5 заданий на слитное и раздельное написание НЕ.",path:"ege/13/trainer-13-1.html"},{title:"Тренажёр 13.2",description:"36 заданий на слитное и раздельное написание НЕ и НИ.",path:"ege/13/trainer-13-2.html"}]}
+    };
 function renderExam(id,b,c,d,e){
   const ex=D.exams[id];let grade=id==="vpr"&&b==="grade"?c:null;
   let mode=grade?d:b, year=grade?e:c;
@@ -78,22 +82,23 @@ function renderExam(id,b,c,d,e){
   if(id==="vpr"&&!grade){main.innerHTML=crumbs(cr)+title("ВПР","Выберите класс для тематической подготовки.")+grid([4,5,6,7,8,9,10,11].map(g=>card(g+" класс","Учебные темы",href("exam","vpr","grade",g))),"three")+'<p class="note small">Это выбор учебных материалов по классу, а не утверждённый перечень участников ВПР конкретного года.</p>';return}
   if(!mode){
     const cards=[card("Задания по номерам",id==="ege"?"Тренажёры по заданиям ЕГЭ":"Экзаменационные модели по годам",href(...root,"numbers")),card("Тематическая практика","Упражнения по правилам русского языка",href(...root,"topics")),card("Пробные варианты","Тренировочная подборка из общего банка",href(...root,"variants"))];
+    if(id==="ege")cards.splice(1,0,card("Теория","Правила и алгоритмы выполнения заданий ЕГЭ",href(...root,"theory")));
     if(id==="oge")cards.push(card("Изложение","Алгоритмы, тексты и аудиоматериалы",href(...root,"presentation")));
     if(id!=="vpr")cards.push(card("Сочинение","Критерии, структура и практика",href(...root,"essay")));
     cards.push(card("Материалы "+ex.title,"Официальные документы",href(...root,"docs")));
     main.innerHTML=crumbs(cr)+title("Подготовка к "+ex.title+(grade?" · "+grade+" класс":""),"Выберите направление подготовки.")+grid(cards,"three");return;
   }
-  const names={topics:"Тематическая практика",numbers:"Задания по номерам",variants:"Пробные варианты",essay:"Сочинение",presentation:"Изложение",docs:"Материалы "+ex.title};
+  const names={theory:"Теория",topics:"Тематическая практика",numbers:"Задания по номерам",variants:"Пробные варианты",essay:"Сочинение",presentation:"Изложение",docs:"Материалы "+ex.title};
   const pageTitle=names[mode]||"Подготовка";const ts=examTopics(id,grade);let body="";
-  if(mode==="topics")body=listTopics(ts);
+  if(mode==="theory"&&id==="ege"){
+    const entries=Object.entries(egePublished).filter(([,entry])=>entry.theory);
+    body=entries.length?grid(entries.map(([n,entry])=>card("Задание "+n,entry.label,entry.theory.path)),"three"):empty("Теория пока не добавлена.");
+  }else if(mode==="topics")body=listTopics(ts);
   else if(mode==="numbers"){
-    const published=id==="ege"?{
-      "12":{label:"Правописание личных окончаний глаголов и суффиксов причастий",trainers:[{title:"Тренажёр 1223",description:"20 заданий на правописание личных окончаний глаголов и суффиксов причастий.",path:"ege/12/trainer-1223.html"}]},
-      "13":{label:"НЕ и НИ с частями речи",theory:{title:"Теория",description:"Алгоритм выполнения, правила написания НЕ и НИ и сложные случаи.",path:"ege/13/theory.html"},trainers:[{title:"Тренажёр 13.1",description:"5 заданий на слитное и раздельное написание НЕ.",path:"ege/13/trainer-13-1.html"},{title:"Тренажёр 13.2",description:"36 заданий на слитное и раздельное написание НЕ и НИ.",path:"ege/13/trainer-13-2.html"}]}
-    }:{};
+    const published=id==="ege"?egePublished:{};
     const numbers=Object.keys(published);
     if(year&&Object.hasOwn(published,year)){
-      main.innerHTML=crumbs([...cr,[pageTitle,href(...root,"numbers")],[year,null]])+title("Задание "+year)+grid([...(published[year].theory?[published[year].theory]:[]),...published[year].trainers].map(t=>card(t.title,t.description,t.path)));
+      main.innerHTML=crumbs([...cr,[pageTitle,href(...root,"numbers")],[year,null]])+title("Задание "+year)+grid(published[year].trainers.map(t=>card(t.title,t.description,t.path)));
       return;
     }
     const numberCards=numbers.length?grid(numbers.map(n=>card(n,published[n].label,href(...root,"numbers",n))),"three"):"";

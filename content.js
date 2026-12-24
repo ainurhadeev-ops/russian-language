@@ -33,7 +33,10 @@ window.SITE_DATA = {
       "filename": "5 класс, Лексика.webp",
       "width": 1536,
       "height": 1024,
-      "sizeBytes": 168754
+      "sizeBytes": 168754,
+      "pdf": "materials/colorings/lexica-5.pdf",
+      "pdfFilename": "5 класс, Лексика.pdf",
+      "pdfSizeBytes": 756413
     },
     {
       "id": "sn-stn-5",
@@ -44,7 +47,10 @@ window.SITE_DATA = {
       "filename": "5 класс, СН и СТН.webp",
       "width": 1536,
       "height": 1024,
-      "sizeBytes": 352822
+      "sizeBytes": 352822,
+      "pdf": "materials/colorings/sn-stn-5.pdf",
+      "pdfFilename": "5 класс, СН и СТН.pdf",
+      "pdfSizeBytes": 1383008
     },
     {
       "id": "secret-santa",
@@ -55,7 +61,10 @@ window.SITE_DATA = {
       "filename": "Тайный Санта.webp",
       "width": 1536,
       "height": 1024,
-      "sizeBytes": 244712
+      "sizeBytes": 244712,
+      "pdf": "materials/colorings/secret-santa.pdf",
+      "pdfFilename": "Тайный Санта.pdf",
+      "pdfSizeBytes": 1161285
     },
     {
       "id": "robinson-crusoe",
@@ -66,7 +75,10 @@ window.SITE_DATA = {
       "filename": "Робинзон Крузо.webp",
       "width": 1536,
       "height": 1024,
-      "sizeBytes": 259752
+      "sizeBytes": 259752,
+      "pdf": "materials/colorings/robinson-crusoe.pdf",
+      "pdfFilename": "Робинзон Крузо.pdf",
+      "pdfSizeBytes": 1158874
     },
     {
       "id": "penguin-square",
@@ -77,7 +89,10 @@ window.SITE_DATA = {
       "filename": "Городская площадь пингвинов.webp",
       "width": 1536,
       "height": 1024,
-      "sizeBytes": 237816
+      "sizeBytes": 237816,
+      "pdf": "materials/colorings/penguin-square.pdf",
+      "pdfFilename": "Городская площадь пингвинов.pdf",
+      "pdfSizeBytes": 1126986
     }
   ],
   "products":[]

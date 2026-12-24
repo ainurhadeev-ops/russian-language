@@ -10,9 +10,10 @@ function card(label,description,path,poster=""){const details='<div class="card-
 function coloringCard(m){
   if(!m.image)return card(m.title,m.description||"",href("materials","colorings",m.id));
   const size=m.width&&m.height?m.width+" × "+m.height:"";
-  const meta=["WebP",size,m.sizeBytes?Math.round(m.sizeBytes/1024)+" КБ":""].filter(Boolean).join(" · ");
+  const meta=[m.pdf?"PDF · А4, альбомный":"WebP",size,m.pdfSizeBytes?Math.round(m.pdfSizeBytes/1024)+" КБ":m.sizeBytes?Math.round(m.sizeBytes/1024)+" КБ":""].filter(Boolean).join(" · ");
   const src=E(m.image), name=E(m.filename||m.title+".webp"), titleText=E(m.title);
-  return '<article class="card coloring-card"><a class="coloring-preview" href="'+src+'" target="_blank" rel="noopener" aria-label="Открыть в полном размере: '+titleText+'"><img src="'+src+'" alt="'+titleText+'" width="'+E(m.width||1536)+'" height="'+E(m.height||1024)+'" loading="lazy" decoding="async"></a><div class="coloring-info"><h3>'+titleText+'</h3><p class="muted small">'+E(meta)+'</p><div class="coloring-actions"><a class="btn" href="'+src+'" download="'+name+'" aria-label="Скачать оригинал: '+titleText+'">Скачать оригинал</a><a class="btn secondary" href="'+src+'" target="_blank" rel="noopener" aria-label="Открыть в полном размере: '+titleText+'">Открыть</a></div></div></article>';
+  const pdf=m.pdf?'<a class="btn" href="'+E(m.pdf)+'" download="'+E(m.pdfFilename||m.title+".pdf")+'" aria-label="Скачать PDF: '+titleText+'">Скачать PDF</a>':'';
+  return '<article class="card coloring-card"><a class="coloring-preview" href="'+src+'" target="_blank" rel="noopener" aria-label="Открыть в полном размере: '+titleText+'"><img src="'+src+'" alt="'+titleText+'" width="'+E(m.width||1536)+'" height="'+E(m.height||1024)+'" loading="lazy" decoding="async"></a><div class="coloring-info"><h3>'+titleText+'</h3><p class="muted small">'+E(meta)+'</p><div class="coloring-actions">'+pdf+'<a class="btn '+(m.pdf?"secondary":"")+'" href="'+src+'" download="'+name+'" aria-label="Скачать оригинал WebP: '+titleText+'">Скачать WebP</a></div></div></article>';
 }
 function grid(cards,classes=""){return '<div class="grid '+classes+'">'+cards.join("")+'</div>'}
 function empty(text){return '<div class="empty">'+E(text)+'</div>'}
@@ -54,7 +55,7 @@ function render(){
       const item=b?colorings.find(m=>m.id===b):null;
       const path=[["Дополнительные материалы",href("materials")],["Раскраски",b?href("materials","colorings"):null]];
       if(b)main.innerHTML=crumbs([...path,[item?.title||"Материал",null]])+title(item?.title||"Материал не найден")+(item?item.image?grid([coloringCard(item)],"coloring-grid"):'<article class="panel prewrap content">'+E(item.body||"")+'</article>':empty("Материал не найден."));
-      else main.innerHTML=crumbs(path)+title("Раскраски")+(colorings.length?grid(colorings.map(coloringCard),"coloring-grid"):empty("Раскраски пока не добавлены."));
+      else main.innerHTML=crumbs(path)+title("Раскраски")+(colorings.length?'<div class="row" style="margin-bottom:16px"><a class="btn" href="materials/colorings/all-colorings.pdf" download="Все раскраски.pdf">Скачать все раскраски одним PDF</a></div>'+grid(colorings.map(coloringCard),"coloring-grid"):empty("Раскраски пока не добавлены."));
     }else if(a){
       const item=other.find(m=>m.id===a);
       main.innerHTML=crumbs([["Дополнительные материалы",href("materials")],[item?.title||"Материал",null]])+title(item?.title||"Материал не найден")+(item?'<article class="panel prewrap content">'+E(item.body||"")+'</article>':empty("Материал не найден."));

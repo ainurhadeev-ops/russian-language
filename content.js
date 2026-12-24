@@ -1,7 +1,7 @@
 /* Общая база. Её можно заменить файлом, который выгружает editor.html. */
 window.SITE_DATA = {
   "version": 1,
-  "site": {"title":"Русский язык","author":"","subtitle":"Авторские материалы по русскому языку для школьников и учителей"},
+  "site": {"brandTitle":"Учебно-игровой сайт Айнура Васильевича","title":"Русский язык","author":"","subtitle":"Авторские материалы по русскому языку для школьников и учителей"},
   "domains":["Фонетика","Графика","Орфоэпия","Лексикология и фразеология","Морфемика","Словообразование","Морфология","Синтаксис","Орфография","Пунктуация","Культура речи","Стилистика","Текст и речевая деятельность"],
   "exams": {
     "oge":{"title":"ОГЭ","caption":"9 класс","official":"https://fipi.ru/oge/demoversii-specifikacii-kodifikatory","numberModels":{}},
@@ -29,70 +29,70 @@ window.SITE_DATA = {
       "title": "5 класс, Лексика",
       "audience": "additional",
       "category": "Раскраски",
-      "image": "materials/colorings/lexica-5.webp",
+      "image": "materials/colorings/branded/lexica-5.webp",
       "filename": "5 класс, Лексика.webp",
       "width": 1536,
-      "height": 1024,
-      "sizeBytes": 168754,
-      "pdf": "materials/colorings/lexica-5.pdf",
+      "height": 1160,
+      "sizeBytes": 442696,
+      "pdf": "materials/colorings/lexica-5.pdf?v=brand-1",
       "pdfFilename": "5 класс, Лексика.pdf",
-      "pdfSizeBytes": 756413
+      "pdfSizeBytes": 781239
     },
     {
       "id": "sn-stn-5",
       "title": "5 класс, СН и СТН",
       "audience": "additional",
       "category": "Раскраски",
-      "image": "materials/colorings/sn-stn-5.webp",
+      "image": "materials/colorings/branded/sn-stn-5.webp",
       "filename": "5 класс, СН и СТН.webp",
       "width": 1536,
-      "height": 1024,
-      "sizeBytes": 352822,
-      "pdf": "materials/colorings/sn-stn-5.pdf",
+      "height": 1160,
+      "sizeBytes": 833684,
+      "pdf": "materials/colorings/sn-stn-5.pdf?v=brand-1",
       "pdfFilename": "5 класс, СН и СТН.pdf",
-      "pdfSizeBytes": 1383008
+      "pdfSizeBytes": 1407830
     },
     {
       "id": "secret-santa",
       "title": "Тайный Санта",
       "audience": "additional",
       "category": "Раскраски",
-      "image": "materials/colorings/secret-santa.webp",
+      "image": "materials/colorings/branded/secret-santa.webp",
       "filename": "Тайный Санта.webp",
       "width": 1536,
-      "height": 1024,
-      "sizeBytes": 244712,
-      "pdf": "materials/colorings/secret-santa.pdf",
+      "height": 1160,
+      "sizeBytes": 665658,
+      "pdf": "materials/colorings/secret-santa.pdf?v=brand-1",
       "pdfFilename": "Тайный Санта.pdf",
-      "pdfSizeBytes": 1161285
+      "pdfSizeBytes": 1186111
     },
     {
       "id": "robinson-crusoe",
       "title": "Робинзон Крузо",
       "audience": "additional",
       "category": "Раскраски",
-      "image": "materials/colorings/robinson-crusoe.webp",
+      "image": "materials/colorings/branded/robinson-crusoe.webp",
       "filename": "Робинзон Крузо.webp",
       "width": 1536,
-      "height": 1024,
-      "sizeBytes": 259752,
-      "pdf": "materials/colorings/robinson-crusoe.pdf",
+      "height": 1160,
+      "sizeBytes": 684522,
+      "pdf": "materials/colorings/robinson-crusoe.pdf?v=brand-1",
       "pdfFilename": "Робинзон Крузо.pdf",
-      "pdfSizeBytes": 1158874
+      "pdfSizeBytes": 1183698
     },
     {
       "id": "penguin-square",
       "title": "Городская площадь пингвинов",
       "audience": "additional",
       "category": "Раскраски",
-      "image": "materials/colorings/penguin-square.webp",
+      "image": "materials/colorings/branded/penguin-square.webp",
       "filename": "Городская площадь пингвинов.webp",
       "width": 1536,
-      "height": 1024,
-      "sizeBytes": 237816,
-      "pdf": "materials/colorings/penguin-square.pdf",
+      "height": 1160,
+      "sizeBytes": 666784,
+      "pdf": "materials/colorings/penguin-square.pdf?v=brand-1",
       "pdfFilename": "Городская площадь пингвинов.pdf",
-      "pdfSizeBytes": 1126986
+      "pdfSizeBytes": 1151812
     }
   ],
   "products":[]

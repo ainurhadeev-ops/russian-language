@@ -32,9 +32,9 @@ window.SITE_DATA = {
       "image": "materials/colorings/previews/lexica-5.png",
       "width": 1536,
       "height": 1024,
-      "pdf": "materials/colorings/lexica-5.pdf?v=oval-1",
+      "pdf": "materials/colorings/lexica-5.pdf?v=a4-5mm-1",
       "pdfFilename": "5 класс, Лексика.pdf",
-      "pdfSizeBytes": 778996
+      "pdfSizeBytes": 779166
     },
     {
       "id": "sn-stn-5",
@@ -44,9 +44,9 @@ window.SITE_DATA = {
       "image": "materials/colorings/previews/sn-stn-5.png",
       "width": 1536,
       "height": 1024,
-      "pdf": "materials/colorings/sn-stn-5.pdf?v=oval-1",
+      "pdf": "materials/colorings/sn-stn-5.pdf?v=a4-5mm-1",
       "pdfFilename": "5 класс, СН и СТН.pdf",
-      "pdfSizeBytes": 1405595
+      "pdfSizeBytes": 1405758
     },
     {
       "id": "secret-santa",
@@ -56,9 +56,9 @@ window.SITE_DATA = {
       "image": "materials/colorings/previews/secret-santa.png",
       "width": 1536,
       "height": 1024,
-      "pdf": "materials/colorings/secret-santa.pdf?v=oval-1",
+      "pdf": "materials/colorings/secret-santa.pdf?v=a4-5mm-1",
       "pdfFilename": "Тайный Санта.pdf",
-      "pdfSizeBytes": 1183874
+      "pdfSizeBytes": 1184039
     },
     {
       "id": "robinson-crusoe",
@@ -68,9 +68,9 @@ window.SITE_DATA = {
       "image": "materials/colorings/previews/robinson-crusoe.png",
       "width": 1536,
       "height": 1024,
-      "pdf": "materials/colorings/robinson-crusoe.pdf?v=oval-1",
+      "pdf": "materials/colorings/robinson-crusoe.pdf?v=a4-5mm-1",
       "pdfFilename": "Робинзон Крузо.pdf",
-      "pdfSizeBytes": 1181461
+      "pdfSizeBytes": 1181630
     },
     {
       "id": "penguin-square",
@@ -80,9 +80,9 @@ window.SITE_DATA = {
       "image": "materials/colorings/previews/penguin-square.png",
       "width": 1536,
       "height": 1024,
-      "pdf": "materials/colorings/penguin-square.pdf?v=oval-1",
+      "pdf": "materials/colorings/penguin-square.pdf?v=a4-5mm-1",
       "pdfFilename": "Городская площадь пингвинов.pdf",
-      "pdfSizeBytes": 1149575
+      "pdfSizeBytes": 1149738
     }
   ],
   "products":[]

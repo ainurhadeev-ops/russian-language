@@ -10,7 +10,7 @@ function card(label,description,path,poster=""){const details='<div class="card-
 function coloringCard(m){
   if(!m.image)return card(m.title,m.description||"",href("materials","colorings",m.id));
   const size=m.width&&m.height?m.width+" × "+m.height:"";
-  const meta=[m.pdf?"PDF · А4, альбомный":"",size,m.pdfSizeBytes?Math.round(m.pdfSizeBytes/1024)+" КБ":""].filter(Boolean).join(" · ");
+  const meta=[m.pdf?"PDF · А4, альбомный · поля 5 мм":"",size,m.pdfSizeBytes?Math.round(m.pdfSizeBytes/1024)+" КБ":""].filter(Boolean).join(" · ");
   const src=E(m.image),titleText=E(m.title);
   const image='<img src="'+src+'" alt="'+titleText+'" width="'+E(m.width||1536)+'" height="'+E(m.height||1024)+'" loading="lazy" decoding="async">';
   const preview=m.pdf?'<a class="coloring-preview" href="'+E(m.pdf)+'" target="_blank" rel="noopener" aria-label="Открыть PDF: '+titleText+'">'+image+'</a>':'<div class="coloring-preview">'+image+'</div>';
@@ -57,7 +57,7 @@ function render(){
       const item=b?colorings.find(m=>m.id===b):null;
       const path=[["Дополнительные материалы",href("materials")],["Раскраски",b?href("materials","colorings"):null]];
       if(b)main.innerHTML=crumbs([...path,[item?.title||"Материал",null]])+title(item?.title||"Материал не найден")+(item?item.image?grid([coloringCard(item)],"coloring-grid"):'<article class="panel prewrap content">'+E(item.body||"")+'</article>':empty("Материал не найден."));
-      else main.innerHTML=crumbs(path)+title("Раскраски")+(colorings.length?'<div class="row" style="margin-bottom:16px"><a class="btn" href="materials/colorings/all-colorings.pdf?v=oval-1" download="Все раскраски.pdf">Скачать все раскраски одним PDF</a></div>'+grid(colorings.map(coloringCard),"coloring-grid"):empty("Раскраски пока не добавлены."));
+      else main.innerHTML=crumbs(path)+title("Раскраски")+(colorings.length?'<div class="row" style="margin-bottom:16px"><a class="btn" href="materials/colorings/all-colorings.pdf?v=a4-5mm-1" download="Все раскраски.pdf">Скачать все раскраски одним PDF</a></div>'+grid(colorings.map(coloringCard),"coloring-grid"):empty("Раскраски пока не добавлены."));
     }else if(a){
       const item=other.find(m=>m.id===a);
       main.innerHTML=crumbs([["Дополнительные материалы",href("materials")],[item?.title||"Материал",null]])+title(item?.title||"Материал не найден")+(item?'<article class="panel prewrap content">'+E(item.body||"")+'</article>':empty("Материал не найден."));

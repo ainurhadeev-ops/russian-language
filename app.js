@@ -65,7 +65,7 @@ function render(){
       main.innerHTML=crumbs([["Дополнительные материалы",null]])+title("Дополнительные материалы")+grid([card("Раскраски","",href("materials","colorings")),...other.map(m=>card(m.title,m.description||m.category||"",href("materials",m.id)))]);
     }
   }
-  else if(page==="about"){main.innerHTML=crumbs([["Об авторе",null]])+title("Об авторе")+'<div class="panel content">'+(D.site.author?'<h2>'+E(D.site.author)+'</h2>':'<p class="muted">Имя автора будет добавлено после согласования.</p>')+'<p>Персональный образовательный ресурс по русскому языку. Учебные материалы и продукты будут публиковаться здесь.</p></div>'}
+  else if(page==="about"){main.innerHTML=crumbs([["Об авторе",null]])+title("Об авторе")+'<div class="panel content">'+(D.site.author?'<h2>'+E(D.site.author)+'</h2>':'<p class="muted">Имя автора будет добавлено после согласования.</p>')+'<p>Персональный образовательный ресурс по русскому языку. Учебные материалы и продукты будут публиковаться здесь.</p><a class="btn secondary" href="https://t.me/aivasteach" target="_blank" rel="noopener noreferrer" style="gap:8px"><svg aria-hidden="true" focusable="false" width="25" height="25" viewBox="0 0 24 24" style="flex:none"><circle cx="12" cy="12" r="12" fill="#229ED9"/><path fill="#fff" d="M5.2 11.6l12.6-4.9c.6-.2 1.1.1.9.9l-2.1 10c-.2.7-.5.9-1.1.5l-3.3-2.4-1.6 1.5c-.2.2-.3.3-.6.3l.2-3.4 6.1-5.5c.3-.2-.1-.4-.4-.2l-7.5 4.7-3.2-1c-.7-.2-.7-.6 0-.9z"/></svg>Telegram-канал</a></div>'}
   else if(page==="account"){renderAccount()}
   else{main.innerHTML=title("Раздел не найден")+btn("На главную",href())}
   main.focus({preventScroll:true});window.scrollTo(0,0);

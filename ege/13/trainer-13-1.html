@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ЕГЭ РУ 13 — Тренажёр 13.1</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --accent: #3b6ef6;
+    --accent-dark: #2a55d0;
+    --text: #1f2430;
+    --muted: #6b7280;
+    --border: #e2e8f0;
+    --ok-bg: #e8f7ee;
+    --ok-border: #3ba55d;
+    --err-bg: #fdecec;
+    --err-border: #d9534f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 12px 60px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 {
+    font-size: 1.6rem;
+    text-align: center;
+    margin: 0 0 6px;
+    color: var(--accent-dark);
+  }
+  .subtitle {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.95rem;
+    margin-bottom: 18px;
+  }
+
+  /* Окошко общего результата наверху */
+  .score-box {
+    position: sticky;
+    top: 10px;
+    z-index: 100;
+    background: #fff;
+    border: 2px solid var(--accent);
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-bottom: 18px;
+    box-shadow: 0 6px 20px rgba(59, 110, 246, 0.18);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .score-box.all-correct {
+    border-color: var(--ok-border);
+    background: var(--ok-bg);
+  }
+  .score-box.has-errors {
+    border-color: var(--err-border);
+  }
+  .score-left {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .score-label {
+    font-size: 0.9rem;
+    color: var(--muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .score-big {
+    font-size: 1.9rem;
+    font-weight: 800;
+    color: var(--accent-dark);
+    line-height: 1;
+  }
+  .score-box.all-correct .score-big { color: #1e6b3a; }
+  .score-note {
+    font-size: 0.85rem;
+    color: var(--muted);
+    flex: 1 1 100%;
+    margin-top: 2px;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 22px;
+  }
+  .btn {
+    display: inline-block;
+    padding: 9px 18px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.05s ease;
+  }
+  .btn:hover { background: var(--accent-dark); }
+  .btn:active { transform: translateY(1px); }
+  .btn.secondary {
+    background: #e8ecf5;
+    color: var(--accent-dark);
+  }
+  .btn.secondary:hover { background: #dbe2f0; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+    box-shadow: 0 2px 8px rgba(30, 41, 59, 0.05);
+  }
+  .task-title {
+    font-weight: 700;
+    font-size: 1.05rem;
+    margin-bottom: 10px;
+    color: var(--accent-dark);
+  }
+  .task-text {
+    font-size: 0.98rem;
+    margin-bottom: 6px;
+  }
+  ol.options {
+    margin: 10px 0 0;
+    padding-left: 22px;
+  }
+  ol.options li {
+    margin-bottom: 6px;
+    padding-left: 4px;
+  }
+  .input-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-top: 14px;
+  }
+  .answer-input {
+    width: 140px;
+    padding: 9px 12px;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .answer-input:focus { border-color: var(--accent); }
+  .answer-input.correct {
+    border-color: var(--ok-border);
+    background: var(--ok-bg);
+  }
+  .answer-input.wrong {
+    border-color: var(--err-border);
+    background: var(--err-bg);
+  }
+  .result {
+    display: none;
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  .result.show { display: block; }
+  .result.ok {
+    background: var(--ok-bg);
+    border-left: 4px solid var(--ok-border);
+    color: #1e6b3a;
+  }
+  .result.err {
+    background: var(--err-bg);
+    border-left: 4px solid var(--err-border);
+    color: #8a2622;
+  }
+  .answer {
+    display: none;
+    margin-top: 12px;
+    padding: 12px 16px;
+    background: var(--ok-bg);
+    border-left: 4px solid var(--ok-border);
+    border-radius: 8px;
+    font-weight: 700;
+    color: #1e6b3a;
+    letter-spacing: 0.04em;
+  }
+  .answer.show { display: block; }
+  .answer span.label { font-weight: 600; color: #2f855a; margin-right: 6px; }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-top: 30px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ЕГЭ по русскому языку. Задание 13</h1>
+  <div class="subtitle">НЕ и НИ с частями речи · Тренажёр 13.1</div>
+
+  <!-- Окошко общего результата -->
+  <div class="score-box" id="scoreBox">
+    <div class="score-left">
+      <span class="score-label">Результат</span>
+      <span class="score-big" id="scoreBig">0 / 5</span>
+    </div>
+    <div class="score-note" id="scoreNote">Введите ответы и нажмите «Проверить всё».</div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn secondary" id="shuffleBtn" type="button">Перемешать задания</button>
+    <button class="btn" id="checkBtn" type="button">Проверить всё</button>
+    <button class="btn secondary" id="resetBtn" type="button">Сбросить</button>
+  </div>
+
+  <div id="tasks"></div>
+
+  <footer>Введите ответ цифрами (например, 1235) и нажмите «Проверить всё» или кнопку у задания.<br>Источник заданий: авторский курс Ирины Малиновской.</footer>
+</div>
+
+<script>
+const tasks = [
+  {
+    "n": 1,
+    "text": "Укажите варианты ответов, в которых НЕ с выделенным словом пишется РАЗДЕЛЬНО. Запишите номера ответов.",
+    "options": [
+      "Оля не знала, как себя вести, ведь Олег поступил с ней (НЕ)ПО-ДРУЖЕСКИ.",
+      "Это здание до сих пор (НЕ)ДОСТРОЕНО.",
+      "Глебов был уж (НЕ)РАД, что затеял разговор.",
+      "Нам НЕ(ЗА)ЧЕМ ехать на эту экскурсию.",
+      "(НЕ)ПОЛУЧЕННЫЙ вовремя отчет заставил начальника станции переживать."
+    ],
+    "answer": "1235"
+  },
+  {
+    "n": 2,
+    "text": "Укажите варианты ответов, в которых НЕ с выделенным словом пишется СЛИТНО. Запишите номера ответов.",
+    "options": [
+      "Небо, конечно, (НЕ)ВСЕГДА было млечным, а звёзды бледными.",
+      "Докладчик описал (НЕ)БРЕЖНЫЙ круг указкой на карте и усмехнулся.",
+      "По весенней, ещё (НЕ)ПРОСОХШЕЙ дороге мы ехали на беговых дрожках.",
+      "Несмотря на все (НЕ)СХОДСТВО наших взглядов на жизнь, нас сблизила любовь к музыке.",
+      "Теперь уже совсем НЕ(С)КЕМ поговорить."
+    ],
+    "answer": "24"
+  },
+  {
+    "n": 3,
+    "text": "Укажите варианты ответов, в которых НЕ с выделенным словом пишется РАЗДЕЛЬНО. Запишите номера ответов.",
+    "options": [
+      "Кузнецов молчит, но я догадываюсь, что пригласил он меня (НЕ)СПРОСТА.",
+      "Всё на месте, ничто (НЕ)СДВИНУТО.",
+      "Где-то здесь, в нескольких шагах, раздавались (НЕ)ЗАБЫВАЕМЫЕ трели соловья.",
+      "А жизнь между тем на Большом Фонтане была далеко (НЕ)СКАЗОЧНОЙ.",
+      "Экспедиция (НЕ)РАЗ подходила к берегам, причём настолько близко, что некоторые жители могли пересчитать мачты на каравеллах."
+    ],
+    "answer": "245"
+  },
+  {
+    "n": 4,
+    "text": "Укажите варианты ответов, в которых НЕ с выделенным словом пишется РАЗДЕЛЬНО. Запишите номера ответов.",
+    "options": [
+      "Я (НЕ)ДОЛЖЕН оправдываться перед тобой.",
+      "Мне НЕ(ВО)ЧТО теперь верить.",
+      "Над самой прорубью навис белый, искрящийся, никем (НЕ)ТРОНУТЫЙ снежный колпак.",
+      "По (НЕ)РАСТАЯВШЕМУ грязному сугробу мы поднялись на взгорок.",
+      "Оказалось, что это (НЕ)ПРОСТАЯ лодка, а моторный катер."
+    ],
+    "answer": "1235"
+  },
+  {
+    "n": 5,
+    "text": "Укажите варианты ответов, в которых НЕ с выделенным словом пишется СЛИТНО. Запишите номера ответов.",
+    "options": [
+      "Колокола звали людей на совет, в (НЕ)ПОГОДУ указывали дорогу заблудившимся путникам.",
+      "Он был (НЕ)НИЖЕ своих сверстников.",
+      "Маргарита через несколько минут вошла в (НЕ)ОСВЕЩЁННУЮ комнату, в которой серебрилась только узенькая дорожка от луны.",
+      "Шутка оказалась ничуть (НЕ)СМЕШНОЙ.",
+      "Все камни с точностью перенесены сюда со старого серебряного браслета, и Вы можете быть уверены, что до Вас никто ещё этого браслета (НЕ)НАДЕВАЛ."
+    ],
+    "answer": "13"
+  }
+];
+
+let currentTasks = tasks.slice();
+let taskRefs = [];
+
+const container = document.getElementById("tasks");
+const scoreBox = document.getElementById("scoreBox");
+const scoreBig = document.getElementById("scoreBig");
+const scoreNote = document.getElementById("scoreNote");
+
+function normalize(s) {
+  return String(s).toLowerCase().replace(/[^0-9]/g, "");
+}
+
+function renderTasks(list) {
+  container.innerHTML = "";
+  taskRefs = [];
+
+  list.forEach((task) => {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const title = document.createElement("div");
+    title.className = "task-title";
+    title.textContent = "Задание " + task.n;
+
+    const text = document.createElement("div");
+    text.className = "task-text";
+    text.textContent = task.text;
+
+    const ol = document.createElement("ol");
+    ol.className = "options";
+    task.options.forEach(opt => {
+      const li = document.createElement("li");
+      li.textContent = opt;
+      ol.appendChild(li);
+    });
+
+    const inputRow = document.createElement("div");
+    inputRow.className = "input-row";
+
+    const input = document.createElement("input");
+    input.className = "answer-input";
+    input.type = "text";
+    input.inputMode = "numeric";
+    input.placeholder = "Ответ";
+    input.setAttribute("aria-label", "Ответ на задание " + task.n);
+
+    const checkBtn = document.createElement("button");
+    checkBtn.className = "btn";
+    checkBtn.type = "button";
+    checkBtn.textContent = "Проверить";
+
+    const showBtn = document.createElement("button");
+    showBtn.className = "btn secondary";
+    showBtn.type = "button";
+    showBtn.textContent = "Показать ответ";
+
+    inputRow.appendChild(input);
+    inputRow.appendChild(checkBtn);
+    inputRow.appendChild(showBtn);
+
+    const result = document.createElement("div");
+    result.className = "result";
+
+    const answer = document.createElement("div");
+    answer.className = "answer";
+    answer.innerHTML = '<span class="label">Правильный ответ:</span>' + task.answer;
+
+    checkBtn.addEventListener("click", () => {
+      const userAns = normalize(input.value);
+      if (!userAns) {
+        result.className = "result show err";
+        result.textContent = "Введите ответ (цифры).";
+        input.classList.remove("correct", "wrong");
+        return;
+      }
+      const isOk = userAns === task.answer;
+      input.classList.remove("correct", "wrong");
+      input.classList.add(isOk ? "correct" : "wrong");
+      result.className = "result show " + (isOk ? "ok" : "err");
+      result.textContent = isOk
+        ? "Верно! ✓"
+        : "Неверно. Правильный ответ: " + task.answer;
+      updateScore();
+    });
+
+    showBtn.addEventListener("click", () => {
+      const isShown = answer.classList.toggle("show");
+      showBtn.textContent = isShown ? "Скрыть ответ" : "Показать ответ";
+    });
+
+    card.appendChild(title);
+    card.appendChild(text);
+    card.appendChild(ol);
+    card.appendChild(inputRow);
+    card.appendChild(result);
+    card.appendChild(answer);
+    container.appendChild(card);
+
+    taskRefs.push({ task, input, result });
+  });
+
+  updateScore();
+}
+
+function updateScore() {
+  let correct = 0;
+  let answered = 0;
+
+  taskRefs.forEach(ref => {
+    const userAns = normalize(ref.input.value);
+    if (userAns) {
+      answered++;
+      if (userAns === ref.task.answer) correct++;
+    }
+  });
+
+  scoreBig.textContent = correct + " / " + taskRefs.length;
+  scoreBox.classList.remove("all-correct", "has-errors");
+
+  if (answered === 0) {
+    scoreNote.textContent = "Введите ответы и нажмите «Проверить всё».";
+  } else if (correct === taskRefs.length) {
+    scoreNote.textContent = "Отлично! Все ответы верны.";
+    scoreBox.classList.add("all-correct");
+  } else {
+    scoreNote.textContent = "Отвечено: " + answered + " из " + taskRefs.length +
+      ". Правильных: " + correct + ".";
+    if (answered === taskRefs.length) {
+      scoreBox.classList.add("has-errors");
+    }
+  }
+}
+
+function checkAll() {
+  taskRefs.forEach(ref => {
+    const userAns = normalize(ref.input.value);
+    ref.input.classList.remove("correct", "wrong");
+    if (userAns) {
+      const isOk = userAns === ref.task.answer;
+      ref.input.classList.add(isOk ? "correct" : "wrong");
+      ref.result.className = "result show " + (isOk ? "ok" : "err");
+      ref.result.textContent = isOk
+        ? "Верно! ✓"
+        : "Неверно. Правильный ответ: " + ref.task.answer;
+    } else {
+      ref.result.className = "result";
+      ref.result.textContent = "";
+    }
+  });
+  updateScore();
+}
+
+function resetAll() {
+  taskRefs.forEach(ref => {
+    ref.input.value = "";
+    ref.input.classList.remove("correct", "wrong");
+    ref.result.className = "result";
+    ref.result.textContent = "";
+    const card = ref.input.closest(".card");
+    card.querySelectorAll(".answer").forEach(a => a.classList.remove("show"));
+    const showBtn = card.querySelectorAll(".btn.secondary")[0];
+    if (showBtn) showBtn.textContent = "Показать ответ";
+  });
+  updateScore();
+}
+
+function shuffleArray(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+document.getElementById("shuffleBtn").addEventListener("click", () => {
+  currentTasks = shuffleArray(currentTasks);
+  renderTasks(currentTasks);
+});
+
+document.getElementById("checkBtn").addEventListener("click", checkAll);
+
+document.getElementById("resetBtn").addEventListener("click", resetAll);
+
+renderTasks(currentTasks);
+</script>
+</body>
+</html>

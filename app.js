@@ -87,13 +87,16 @@ function renderExam(id,b,c,d,e){
   const pageTitle=names[mode]||"Подготовка";const ts=examTopics(id,grade);let body="";
   if(mode==="topics")body=listTopics(ts);
   else if(mode==="numbers"){
-    const published=id==="ege"?{"12":[{title:"Тренажёр 1223",description:"20 заданий на правописание личных окончаний глаголов и суффиксов причастий.",path:"ege/12/trainer-1223.html"}]}:{};
+    const published=id==="ege"?{
+      "12":{label:"Правописание личных окончаний глаголов и суффиксов причастий",trainers:[{title:"Тренажёр 1223",description:"20 заданий на правописание личных окончаний глаголов и суффиксов причастий.",path:"ege/12/trainer-1223.html"}]},
+      "13":{label:"НЕ и НИ с частями речи",trainers:[{title:"Тренажёр 13.1",description:"5 заданий на слитное и раздельное написание НЕ.",path:"ege/13/trainer-13-1.html"}]}
+    }:{};
     const numbers=Object.keys(published);
     if(year&&Object.hasOwn(published,year)){
-      main.innerHTML=crumbs([...cr,[pageTitle,href(...root,"numbers")],[year,null]])+title("Задание "+year)+grid(published[year].map(t=>card(t.title,t.description,t.path)));
+      main.innerHTML=crumbs([...cr,[pageTitle,href(...root,"numbers")],[year,null]])+title("Задание "+year)+grid(published[year].trainers.map(t=>card(t.title,t.description,t.path)));
       return;
     }
-    const numberCards=numbers.length?grid(numbers.map(n=>card(n,"Правописание личных окончаний глаголов и суффиксов причастий",href(...root,"numbers",n))),"three"):"";
+    const numberCards=numbers.length?grid(numbers.map(n=>card(n,published[n].label,href(...root,"numbers",n))),"three"):"";
     const models=ex.numberModels[grade||"all"]||{},years=Object.keys(models).sort().reverse();
     if(!years.length)body=numberCards||empty("Связи с номерами заданий ещё не внесены. Их добавим по официальной спецификации нужного года. Пока можно подготовиться по темам.")+'<div class="row section">'+btn("К темам",href(...root,"topics"))+'<a class="btn secondary" href="'+E(ex.official)+'" target="_blank" rel="noopener noreferrer">Официальные материалы</a></div>';
     else{const current=models[year]||models[years[0]];body=numberCards+'<div class="tabs">'+years.map(y=>'<a href="'+href(...root,"numbers",y)+'" class="'+(current===models[y]?"active":"")+'">'+E(y)+'</a>').join("")+'</div><div class="topic-list">'+Object.entries(current).map(([n,ids])=>'<div class="panel"><h3>Задание '+E(n)+'</h3>'+listTopics(ids.map(topic).filter(Boolean))+'</div>').join("")+'</div>'}

@@ -381,7 +381,7 @@
             <section id="banks-settings" hidden>
                 <h2>Банки слов</h2>
                 <div class="bank-scroll" id="settings-bank-list"></div>
-                <a class="bank-admin" href="../../owner-static/insert-banks.html" target="_blank" rel="noopener noreferrer">Редактор банков слов ↗</a>
+                <a class="bank-admin" href="https://russian-language.tatnet.app/#insert-banks" target="_blank" rel="noopener noreferrer">Редактор банков слов ↗</a>
                 <div class="menu-actions"><button class="menu-button-row" type="button" onclick="showMenuSettings()">← Назад</button></div>
             </section>
             <section id="menu-settings" hidden>
@@ -641,7 +641,13 @@
         let magnetFlash = 0;   // короткая вспышка при срабатывании
         const magnetPos = { x: WORLD_W / 2, y: WORLD_H / 2 };
 
-        // Публичный список слов хранится отдельно в words.json на GitHub Pages.
+        // Опубликованные банки загружаются из серверной базы; JSON — резерв при сбое связи.
+        const bankFallback={collect:false,insert:false};
+        async function fetchPublishedBank(kind){
+            const rows=await rankingFetch("buldozer_bank_publications?bank_type=eq."+kind+"&select=banks");
+            if(!Array.isArray(rows)||rows.length!==1||!Array.isArray(rows[0]?.banks))throw Error("Банк не найден");
+            return rows[0].banks;
+        }
         let WORDS = [];
         let WORD_GROUPS = Object.create(null);
 
@@ -665,17 +671,21 @@
             document.getElementById('choose-insert').disabled = !insertReady;
             const status = document.getElementById('bank-status');
             const retry = document.getElementById('bank-retry');
-            status.textContent = bankLoading || insertLoading ? 'Загрузка банков слов…' : (!bankReady || !insertReady ? 'Не все банки удалось загрузить. Повторите загрузку.' : '');
-            retry.hidden = bankLoading || insertLoading || (bankReady && insertReady);
+            status.textContent = bankLoading || insertLoading ? 'Загрузка банков слов…' : (!bankReady || !insertReady ? 'Не все банки удалось загрузить. Повторите загрузку.' : (Object.values(bankFallback).some(Boolean)?'Сервер недоступен. Загружена резервная версия банков.':''));
+            retry.hidden = bankLoading || insertLoading || (bankReady && insertReady && !Object.values(bankFallback).some(Boolean));
         }
 
         async function loadWordBank() {
             if (bankLoading) return;
             bankLoading=true; bankReady=false; updateBankButtons();
             try {
-                const response=await fetch('./words.json',{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(12000)});
-                if (!response.ok) throw Error('Список недоступен');
-                setWordBank(await response.json()); bankReady=true;
+                try{setWordBank(await fetchPublishedBank('collect'));bankFallback.collect=false;}
+                catch{
+                    const response=await fetch('./words.json',{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(12000)});
+                    if(!response.ok)throw Error('Список недоступен');
+                    setWordBank(await response.json());bankFallback.collect=true;
+                }
+                bankReady=true;
             } catch {} finally {bankLoading=false;updateBankButtons();}
         }
 
@@ -683,15 +693,18 @@
             if(insertLoading)return;
             insertLoading=true;insertReady=false;updateBankButtons();
             try {
-                const response=await fetch('./insert-banks.json',{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(12000)});
-                if(!response.ok)throw Error('Банки недоступны');
-                const value=await response.json(),error=bankValidation(value);
-                if(error)throw Error(error);
+                let value;
+                try{value=await fetchPublishedBank('insert');const error=bankValidation(value);if(error)throw Error(error);bankFallback.insert=false;}
+                catch{
+                    const response=await fetch('./insert-banks.json',{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(12000)});
+                    if(!response.ok)throw Error('Банки недоступны');
+                    value=await response.json();const error=bankValidation(value);if(error)throw Error(error);bankFallback.insert=true;
+                }
                 insertBanks=value;insertReady=true;
             }catch{}finally{insertLoading=false;updateBankButtons();renderBankList();renderPlayBanks();renderRankBanks();}
         }
 
-        function retryBanks(){if(!bankReady)loadWordBank();if(!insertReady)loadInsertBanks();}
+        function retryBanks(){if(!bankReady||bankFallback.collect)loadWordBank();if(!insertReady||bankFallback.insert)loadInsertBanks();}
 
         
 

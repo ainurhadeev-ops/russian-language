@@ -1,5 +1,4 @@
-const PUBLISHED='https://ainurhadeev-ops.github.io/russian-language/games/buldozer/words.json';
-const SOURCE='https://raw.githubusercontent.com/ainurhadeev-ops/russian-language/main/games/buldozer/words.json';
+import {readBank} from './bank-api.js?v=1';
 const WORD=/^[А-ЯЁ]{2,12}$/;
 const MAX_WORDS=2000;
 const sorted=words=>[...words].sort((a,b)=>a.length-b.length||a.localeCompare(b,'ru'));
@@ -26,30 +25,23 @@ export function addWords(current,input){
   if(next.length>MAX_WORDS)throw Error('Максимум 2000 слов.');
   return {words:next,added:next.length-current.length,skipped:tokens.length-(next.length-current.length)};
 }
-export async function fetchPublished({fetcher=globalThis.fetch,signal}={}){
-  for(const url of [PUBLISHED,SOURCE]){
-    if(signal?.aborted)throw Error('Загрузка остановлена');
-    try{
-      const timeout=AbortSignal.timeout(8000);
-      const response=await fetcher(url,{cache:'no-cache',credentials:'omit',referrerPolicy:'no-referrer',signal:signal?AbortSignal.any([signal,timeout]):timeout});
-      if(!response.ok)throw Error('Список недоступен');
-      const words=await response.json(),error=bankError(words);
-      if(error)throw Error(error);
-      return {words,source:url===PUBLISHED?'GitHub Pages':'GitHub'};
-    }catch(e){if(signal?.aborted)throw e}
-  }
-  throw Error('Не удалось получить список из GitHub. Можно загрузить сохранённый words.json вручную.');
+export async function fetchPublished(options={}){
+  const words=await readBank('collect',options),error=bankError(words);
+  if(error)throw Error(error);
+  return {words,source:'серверной базы'};
 }
-export function mountGameWords(){
+export function mountGameWords({publish}={}){
   const $=id=>document.getElementById(id);
-  const el=Object.fromEntries(['export','reload','import','source','input','add','feedback','validation','total','search','length','summary','list','groups'].map(k=>[k,$('gw-'+k)]));
-  let words=[],baseline=null,lastExport=null,ready=false,loading=false,alive=true,controller=null;
+  const el=Object.fromEntries(['export','publish','reload','import','source','input','add','feedback','validation','total','search','length','summary','list','groups'].map(k=>[k,$('gw-'+k)]));
+  let words=[],baseline=null,baselineData=null,lastExport=null,ready=false,loading=false,publishing=false,alive=true,controller=null;
+  const busy=()=>loading||publishing;
   const unsaved=()=>ready&&signature(words)!==baseline&&signature(words)!==lastExport;
-  const canLeave=()=>!unsaved()||confirm('Изменения списка ещё не выгружены. Покинуть редактор?');
+  const canLeave=()=>!publishing&&(!unsaved()||confirm('Изменения списка ещё не опубликованы. Покинуть редактор?'));
   const feedback=(message,error=false)=>{el.feedback.textContent=message;el.feedback.className='small '+(error?'danger':'muted')};
   function render(){
-    const valid=ready&&!bankError(words),writable=ready&&!loading;
-    el.export.disabled=!valid||loading;el.reload.disabled=loading;el.import.disabled=loading;
+    const valid=ready&&!bankError(words),writable=ready&&!busy();
+    el.export.disabled=!valid||busy();el.reload.disabled=busy();el.import.disabled=busy();
+    el.publish.disabled=!publish||!valid||busy()||signature(words)===baseline;
     [el.input,el.add,el.search,el.length].forEach(node=>node.disabled=!writable);
     el.total.textContent=ready?String(words.length):'—';
     el.list.replaceChildren();
@@ -75,49 +67,64 @@ export function mountGameWords(){
     el.validation.textContent=error|| (singles.length?'Слова одиночных длин ('+singles.join(', ')+') используются только в тренировке, пока не добавлена пара.':'');
     el.validation.className='small '+(error?'danger':'muted');
     // Publication state is intentionally distinct from exporting to a local file.
-    if(baseline!==null&&signature(words)===baseline)el.source.textContent='Редактируется опубликованный список GitHub. Изменений нет.';
-    else if(lastExport!==null&&signature(words)===lastExport)el.source.textContent='Файл выгружен. Сайт ещё не обновлён — передайте файл ChatGPT.';
+    if(publishing)el.source.textContent='Публикуем на сайте…';
+    else if(baseline!==null&&signature(words)===baseline)el.source.textContent='Редактируется опубликованный список. Изменений нет.';
+    else if(lastExport!==null&&signature(words)===lastExport)el.source.textContent='Резервная копия скачана. Изменения ещё не опубликованы.';
     else el.source.textContent='Есть неопубликованные изменения.';
   }
   async function load(){
-    if(loading||!canLeave())return;
+    if(busy()||!canLeave())return;
     controller?.abort();controller=new AbortController();const request=controller;
-    loading=true;feedback('');render();el.source.textContent='Загружаем опубликованный список из GitHub…';
+    loading=true;feedback('');render();el.source.textContent='Загружаем опубликованный список…';
     try{
       const loaded=await fetchPublished({signal:request.signal});
       if(!alive||request.signal.aborted)return;
-      words=loaded.words.slice();baseline=signature(words);lastExport=null;ready=true;
+      words=loaded.words.slice();baselineData=words.slice();baseline=signature(words);lastExport=null;ready=true;
       feedback('Загружено '+words.length+' слов из '+loaded.source+'.');
     }catch(e){if(!alive||request.signal.aborted)return;feedback(e.message,true)}
     finally{if(alive&&request===controller){loading=false;render();if(!ready)el.source.textContent='Не удалось загрузить опубликованный список.'}}
   }
   el.reload.addEventListener('click',load);
   el.add.addEventListener('click',()=>{
-    if(!ready||loading)return;
+    if(!ready||busy())return;
     try{const result=addWords(words,el.input.value);words=result.words;el.input.value='';render();feedback('Добавлено: '+result.added+'. Пропущено повторов: '+result.skipped+'.')}
     catch(e){feedback(e.message,true)}
   });
   el.list.addEventListener('click',e=>{
-    if(!ready||loading)return;const button=e.target.closest('button[data-word]');if(!button)return;
+    if(!ready||busy())return;const button=e.target.closest('button[data-word]');if(!button)return;
     const word=button.dataset.word;words=words.filter(w=>w!==word);render();feedback('Слово «'+word+'» удалено из текущей копии.');
   });
   el.search.addEventListener('input',render);el.length.addEventListener('change',render);
   el.export.addEventListener('click',()=>{
-    if(!ready||loading||bankError(words))return;
+    if(!ready||busy()||bankError(words))return;
     const blob=new Blob([JSON.stringify(sorted(words),null,2)+'\n'],{type:'application/json;charset=utf-8'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='words.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
-    lastExport=signature(words);render();feedback('Файл подготовлен. Прикрепите words.json в чат для публикации.');
+    lastExport=signature(words);render();feedback('Резервная копия скачана. Для публикации нажмите «Опубликовать для всех».');
+  });
+  el.publish.addEventListener('click',async()=>{
+    if(!publish||!ready||busy()||bankError(words)||signature(words)===baseline)return;
+    if(!confirm('Опубликовать список слов для всех игроков?'))return;
+    publishing=true;controller?.abort();controller=new AbortController();const request=controller;
+    render();feedback('');
+    try{
+      const payload=sorted(words);
+      await publish('collect',payload,baselineData,{signal:request.signal});
+      if(!alive)return;
+      words=payload;baselineData=payload.slice();baseline=signature(words);lastExport=null;
+      feedback('Список опубликован. Игроки получат изменения при новом открытии игры.');
+    }catch(e){if(alive)feedback(e.name==='TimeoutError'||e.name==='TypeError'?'Не удалось связаться с базой. Повторите попытку.':e.message,true);}
+    finally{if(alive){publishing=false;render();}}
   });
   el.import.addEventListener('change',async()=>{
     const file=el.import.files?.[0];el.import.value='';if(!file||!canLeave())return;
     try{
       if(file.size>300000)throw Error('Файл слишком большой.');
       const value=JSON.parse(await file.text()),error=bankError(value);
-      if(error)throw Error(error);if(!alive)return;
+      if(error)throw Error(error);if(!alive||busy())return;
       words=value.slice();ready=true;lastExport=null;render();feedback('Загружено '+words.length+' слов из файла. Публикация ещё не выполнена.');
     }catch(e){if(alive)feedback(e.message,true)}
   });
-  const beforeUnload=e=>{if(unsaved()){e.preventDefault();e.returnValue=''}};
+  const beforeUnload=e=>{if(publishing||unsaved()){e.preventDefault();e.returnValue=''}};
   window.addEventListener('beforeunload',beforeUnload);
   void load();
   return {canLeave,cleanup(){alive=false;controller?.abort();window.removeEventListener('beforeunload',beforeUnload)}};

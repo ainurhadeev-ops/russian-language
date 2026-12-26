@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" class="square-menu-open">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -181,6 +181,36 @@
   .desktop-playfield .square-menu-copy { flex:0 0 auto; }
   .desktop-playfield #settings > * { flex-shrink:0; max-width:100%; }
   .desktop-playfield #overlay .btn { padding-left:16px; padding-right:16px; }
+
+  /* Рейтинг показывается только в меню, сенсорная физика игрового поля не меняется. */
+  html.square-menu-open, html.square-menu-open body { touch-action:pan-y; }
+  #overlay { overflow:auto; justify-content:safe center; }
+  #overlay .square-menu-copy { flex-shrink:0; }
+  #overlay.start-screen .square-poster { flex-shrink:0; max-height:36vh; }
+  @media(min-width:800px), (min-width:620px) and (orientation:landscape) {
+    body:not(.desktop-playfield) #overlay.start-screen .square-poster { max-height:85vh; }
+  }
+  #heroForm { width:100%; max-width:320px; border:1px solid #d5ac3c; border-radius:14px; padding:12px; margin:4px 0 10px; text-align:left; background:#26283d; }
+  #heroForm label { display:block; font-size:15px; font-weight:bold; margin:0 0 8px; }
+  #heroName { width:100%; min-height:44px; padding:10px; font:16px Arial,sans-serif; color:#fff; background:#13192a; border:1px solid #8da1bf; border-radius:8px; user-select:text; -webkit-user-select:text; touch-action:manipulation; }
+  #heroForm small { display:block; color:#c3cddf; font-size:12px; line-height:1.4; margin:8px 0; }
+  #heroForm .btn { width:100%; min-width:0; padding:10px; font-size:15px; }
+  #heroForm .btn:disabled { opacity:.55; cursor:default; }
+  #heroStatus { color:#ffe09a; font-size:14px; line-height:1.4; margin:3px 0 8px; }
+  #rankingScreen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:safe center; overflow:auto; touch-action:pan-y; z-index:31; background:#141a2e; color:#fff; padding:12px; gap:12px; }
+  .desktop-playfield #rankingScreen { position:absolute; }
+  #rankingScreen h2 { font-size:clamp(23px,5vw,29px); text-align:center; color:#ffd23f; flex-shrink:0; }
+  #rankingScreen .rank-panel { width:min(100%,480px); flex-shrink:0; }
+  #rankingStatus { text-align:center; color:#c3cddf; font-size:14px; line-height:1.4; margin:8px 0; }
+  #rankingTable { width:100%; border-collapse:collapse; text-align:left; table-layout:fixed; font-size:14px; font-variant-numeric:tabular-nums; }
+  #rankingTable th,#rankingTable td { border-bottom:1px solid #41516d; padding:9px 5px; overflow-wrap:anywhere; }
+  #rankingTable th { color:#aabed9; }
+  #rankingTable th:first-child { width:18%; }
+  #rankingTable th:last-child { width:25%; }
+  #rankingTable th:last-child,#rankingTable td:last-child { text-align:right; }
+  #rankingRows tr:first-child { color:#ffd23f; font-weight:bold; }
+  #rankingScreen .btn { min-width:min(240px,100%); max-width:100%; flex-shrink:0; }
+  @media(max-height:550px) { #rankingScreen { gap:8px; } #rankingTable th,#rankingTable td { padding:5px 4px; } #heroForm { padding:9px; } #rankingScreen .btn { font-size:16px; padding:9px 20px; } }
 </style>
 </head>
 <body>
@@ -194,7 +224,16 @@
   <div class="square-menu-copy">
   <h1>Square Jump</h1>
   <p>Прыгай выше! Проходи сквозь края экрана и отскакивай от врагов сверху.</p>
+  <form id="heroForm" class="hidden">
+    <label for="heroName">Ты в топ-10! Введи псевдоним</label>
+    <input id="heroName" type="text" maxlength="32" required autocomplete="off" spellcheck="false" placeholder="Например, Прыгун">
+    <small>Псевдоним и балл увидят все игроки. Не указывай настоящие имена или контакты.</small>
+    <button class="btn" id="heroSubmit" type="submit">Вписать в рейтинг</button>
+    <button class="btn small secondary" id="heroSkip" type="button">Не сохранять</button>
+  </form>
+  <div id="heroStatus" role="status" aria-live="polite" class="hidden"></div>
   <button class="btn" id="newGameBtn">Новая игра</button>
+  <button class="btn secondary" id="rankingBtn">Рейтинг героев</button>
   <button class="btn secondary" id="settingsBtn">Настройки</button>
   <a class="games-back" href="../../#/games">← Все игры</a>
   </div>
@@ -210,6 +249,18 @@
   </div>
   <button class="opt-btn" id="soundToggle" style="max-width:320px; margin-top:6px;">Звук: Вкл<small>Нажми, чтобы выключить</small></button>
   <button class="btn small secondary" id="backBtn">Назад</button>
+</div>
+<div id="rankingScreen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="rankingTitle">
+  <h2 id="rankingTitle">Рейтинг героев</h2>
+  <div class="rank-panel">
+    <div id="rankingStatus" role="status" aria-live="polite"></div>
+    <table id="rankingTable" class="hidden">
+      <thead><tr><th>Место</th><th>Герой</th><th>Баллы</th></tr></thead>
+      <tbody id="rankingRows"></tbody>
+    </table>
+  </div>
+  <button id="rankingRetry" class="btn small secondary hidden" type="button">Повторить загрузку</button>
+  <button id="rankingBack" class="btn secondary" type="button">Назад</button>
 </div>
 </div>
 
@@ -539,6 +590,7 @@
 
   // ---------- Ввод ----------
   window.addEventListener('keydown', e => {
+    if (!running) return;
     keys[e.key] = true;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.preventDefault();
   });
@@ -974,8 +1026,192 @@
     requestAnimationFrame(loop);
   }
 
+
+  // ===== Публичный топ-10: без фоновых запросов, только по нужным событиям. =====
+  const rankConfig = {"url":"https://a6621c1622da5b0289383b7fe049d389.supa.tatnet.cloud","key":"sb_publishable_01HN7YVQtowXWZwS8cKbGYdPs3x0"};
+  const heroForm = document.getElementById('heroForm');
+  const heroName = document.getElementById('heroName');
+  const heroSubmit = document.getElementById('heroSubmit');
+  const heroSkip = document.getElementById('heroSkip');
+  const heroStatus = document.getElementById('heroStatus');
+  const rankScreen = document.getElementById('rankingScreen');
+  const rankStatus = document.getElementById('rankingStatus');
+  const rankTable = document.getElementById('rankingTable');
+  const rankRows = document.getElementById('rankingRows');
+  const rankRetry = document.getElementById('rankingRetry');
+  const CUTOFF_KEY = 'square_jump_top10_cutoff_v1';
+  let rankCutoff = null;
+  try {
+    const saved = localStorage.getItem(CUTOFF_KEY);
+    if (saved !== null && /^\d+$/.test(saved) && Number.isSafeInteger(Number(saved))) rankCutoff = Number(saved);
+  } catch (e) {}
+  let cutoffRequest = null, initialCutoff = null, initialRequested = false;
+  let autoBlockedUntil = 0, runEpoch = 0, rankEpoch = 0, candidate = null, submitting = false;
+
+  function setCutoff(value) {
+    if (!Number.isInteger(value) || value < 0) throw new Error('Invalid cutoff');
+    rankCutoff = value;
+    try { localStorage.setItem(CUTOFF_KEY, String(value)); } catch (e) {}
+    return value;
+  }
+
+  async function rankFetch(name, body) {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timeout = controller ? setTimeout(() => controller.abort(), 10000) : null;
+    try {
+      const response = await fetch(rankConfig.url + '/rest/v1/rpc/' + name, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { apikey: rankConfig.key, ...(body === undefined ? {} : {'Content-Type':'application/json'}) },
+        ...(body === undefined ? {} : {body:JSON.stringify(body)}),
+        ...(controller ? {signal:controller.signal} : {}),
+        credentials:'omit', cache:'no-store', redirect:'error', referrerPolicy:'no-referrer'
+      });
+      if (!response.ok) throw new Error('Ranking HTTP ' + response.status);
+      return await response.json();
+    } finally { if (timeout !== null) clearTimeout(timeout); }
+  }
+
+  function refreshCutoff() {
+    if (cutoffRequest) return cutoffRequest;
+    cutoffRequest = rankFetch('square_jump_cutoff').then(value => {
+      autoBlockedUntil = 0;
+      return setCutoff(value);
+    }).catch(error => {
+      // Не повторяем автоматически при сетевой ошибке в каждой новой партии.
+      autoBlockedUntil = Date.now() + 60000;
+      throw error;
+    }).finally(() => { cutoffRequest = null; });
+    return cutoffRequest;
+  }
+
+  function primeCutoff() {
+    if (!initialRequested) {
+      initialRequested = true;
+      initialCutoff = refreshCutoff().catch(() => null);
+    }
+    return initialCutoff || Promise.resolve(rankCutoff);
+  }
+
+  function makeRunId() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const n = Math.floor(Math.random() * 16);
+      return (c === 'x' ? n : (n & 3) | 8).toString(16);
+    });
+  }
+
+  function showHeroStatus(message) {
+    heroStatus.textContent = message;
+    heroStatus.classList.toggle('hidden', !message);
+  }
+
+  function clearRecordOffer() {
+    candidate = null;
+    submitting = false;
+    heroName.value = '';
+    heroName.disabled = false;
+    heroSubmit.disabled = false;
+    heroSkip.disabled = false;
+    heroForm.classList.add('hidden');
+    showHeroStatus('');
+  }
+
+  async function offerRecord(finalScore, epoch) {
+    if (!Number.isInteger(finalScore) || finalScore <= 0) return;
+    if (initialCutoff) await initialCutoff;
+    if (epoch !== runEpoch || running) return;
+    // Обычная попытка: никаких сетевых запросов.
+    if (rankCutoff !== null && finalScore <= rankCutoff) return;
+    if (rankCutoff === null || Date.now() < autoBlockedUntil) return;
+    try {
+      const actual = await refreshCutoff();
+      if (epoch !== runEpoch || running || finalScore <= actual) return;
+      candidate = {runId:makeRunId(), score:finalScore, epoch};
+      heroName.value = '';
+      heroForm.classList.remove('hidden');
+    } catch (e) { /* Игра продолжает работать при недоступности рейтинга. */ }
+  }
+
+  heroForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const result = candidate;
+    const nickname = heroName.value.trim();
+    if (!result || submitting || running || !nickname || nickname.length > 32 ||
+        /[\u0000-\u001f\u007f]/.test(nickname)) return;
+    submitting = true;
+    heroName.disabled = true;
+    heroSubmit.disabled = true;
+    heroSkip.disabled = true;
+    showHeroStatus('Сохранение…');
+    try {
+      const reply = await rankFetch('submit_square_jump_hero_result', {
+        p_run_id:result.runId, p_nickname:nickname, p_score:result.score
+      });
+      if (!reply || typeof reply.accepted !== 'boolean') throw new Error('Invalid submission');
+      setCutoff(reply.cutoff);
+      if (candidate !== result || result.epoch !== runEpoch) return;
+      candidate = null;
+      heroForm.classList.add('hidden');
+      showHeroStatus(reply.accepted ? 'Результат сохранён в топ-10!' : 'За это время порог вырос. Результат уже не в десятке.');
+    } catch (error) {
+      if (candidate === result && result.epoch === runEpoch) showHeroStatus('Не удалось сохранить. Можно повторить вручную.');
+    } finally {
+      if (result.epoch === runEpoch) {
+        submitting = false;
+        heroName.disabled = false;
+        heroSubmit.disabled = false;
+        heroSkip.disabled = false;
+      }
+    }
+  });
+  heroSkip.addEventListener('click', () => { if (!submitting) clearRecordOffer(); });
+
+  async function loadRanking() {
+    const epoch = ++rankEpoch;
+    rankStatus.textContent = 'Загрузка…';
+    rankTable.classList.add('hidden');
+    rankRetry.classList.add('hidden');
+    rankRows.textContent = '';
+    try {
+      const rows = await rankFetch('square_jump_top10');
+      if (!Array.isArray(rows) || rows.length > 10 || rows.some(r =>
+          typeof r.nickname !== 'string' || !Number.isInteger(r.score) || r.score <= 0)) throw new Error('Invalid ranking');
+      setCutoff(rows.length === 10 ? rows[9].score : 0);
+      initialRequested = true;
+      autoBlockedUntil = 0;
+      if (epoch !== rankEpoch) return;
+      for (let i=0; i<rows.length; i++) {
+        const tr = document.createElement('tr');
+        for (const value of [i+1,rows[i].nickname,rows[i].score]) {
+          const td = document.createElement('td');
+          td.textContent = String(value);
+          tr.appendChild(td);
+        }
+        rankRows.appendChild(tr);
+      }
+      rankStatus.textContent = rows.length ? 'Десять лучших результатов' : 'Рейтинг пока пуст. Стань первым!';
+      if (rows.length) rankTable.classList.remove('hidden');
+    } catch (e) {
+      if (epoch !== rankEpoch) return;
+      rankStatus.textContent = 'Не удалось загрузить рейтинг.';
+      rankRetry.classList.remove('hidden');
+    }
+  }
+  document.getElementById('rankingBtn').addEventListener('click', () => {
+    overlay.classList.add('hidden');
+    rankScreen.classList.remove('hidden');
+    loadRanking();
+  });
+  document.getElementById('rankingBack').addEventListener('click', () => {
+    rankEpoch++;
+    rankScreen.classList.add('hidden');
+    overlay.classList.remove('hidden');
+  });
+  rankRetry.addEventListener('click', loadRanking);
+
   function gameOver(reason) {
     running = false;
+    document.documentElement.classList.add('square-menu-open');
     const best = Math.max(bestScore, score);
     bestScore = best;
     overlay.classList.remove('hidden', 'start-screen');
@@ -985,6 +1221,7 @@
       `${reason ? '<b>' + reason + '</b><br>' : ''}Счёт: <b>${score}</b><br>Рекорд: <b>${best}</b>`;
     newGameBtn.textContent = 'Новая игра';
     settingsBtn.textContent = 'Настройки';
+    offerRecord(score, runEpoch);
   }
 
   function showStartScreen() {
@@ -998,6 +1235,10 @@
   }
 
   function startGame() {
+    runEpoch++;
+    clearRecordOffer();
+    document.documentElement.classList.remove('square-menu-open');
+    primeCutoff();
     ensureAudio();
     if (controlMode === 'tilt') requestOrientationPermission();
     reset();

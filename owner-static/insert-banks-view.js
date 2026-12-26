@@ -1,10 +1,21 @@
 import {parseGap,bankValidation} from './insert-bank-utils.js';
-import {readBank} from './bank-api.js?v=1';
+const PUBLIC='https://ainurhadeev-ops.github.io/russian-language/games/buldozer/insert-banks.json';
+const RAW='https://raw.githubusercontent.com/ainurhadeev-ops/russian-language/main/games/buldozer/insert-banks.json';
+const API='https://api.github.com/repos/ainurhadeev-ops/russian-language/contents/games/buldozer/insert-banks.json';
 export const DRAFT_KEY='buldozer.insert-banks.draft.v1';
-export async function fetchBanks(options={}){
-  const banks=await readBank('insert',options);
-  const error=bankValidation(banks);if(error)throw Error(error);
-  return banks;
+export async function fetchBanks({fetcher=globalThis.fetch,signal}={}){
+  for(const url of [RAW,PUBLIC]){
+    if(signal?.aborted)throw Error('Загрузка остановлена.');
+    try{
+      const timeout=AbortSignal.timeout(8000);
+      const response=await fetcher(url+'?v='+Date.now(),{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:signal?AbortSignal.any([signal,timeout]):timeout});
+      if(!response.ok)throw Error('Файл недоступен');
+      const banks=await response.json(),error=bankValidation(banks);
+      if(error)throw Error(error);
+      return banks;
+    }catch(e){if(signal?.aborted)throw e;}
+  }
+  throw Error('Не удалось загрузить банки с GitHub. Загрузите файл вручную или повторите попытку.');
 }
 export function splitEntries(value){return value.normalize('NFC').trim().split(/[\s,;]+/u).filter(Boolean);}
 function clone(value){return value.map(b=>({id:b.id,name:b.name,words:[...b.words]}));}
@@ -21,9 +32,41 @@ export function readDraft(storage){
     return {...d,raw};
   }catch{return null;}
 }
-export function mountInsertBanks({publish}={}){
+function encode(value){
+  const bytes=new TextEncoder().encode(value);
+  let str='';for(const byte of bytes)str+=String.fromCharCode(byte);
+  return btoa(str);
+}
+function decode(value){return new TextDecoder().decode(Uint8Array.from(atob(value.replace(/\s/g,'')),c=>c.charCodeAt(0)));}
+function apiError(status){
+  if(status===401)return 'GitHub не принял ключ. Проверьте срок действия и значение.';
+  if(status===403||status===404)return 'Нет доступа к репозиторию или записи файла. Проверьте разрешение Contents: Read and write.';
+  if(status===409||status===422)return 'GitHub отклонил изменение: возможно, файл уже обновился. Черновик сохранён.';
+  return 'GitHub не принял запрос (код '+status+'). Черновик не удалён.';
+}
+export async function publishBanks(banks,baseline,token,{fetcher=globalThis.fetch,signal}={}){
+  const error=bankValidation(banks);if(error)throw Error(error);
+  if(!token)throw Error('Введите ключ доступа GitHub.');
+  const headers={Accept:'application/vnd.github+json',Authorization:'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'};
+  const options={headers,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'};
+  const timeout=()=>signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000);
+  const old=await fetcher(API+'?ref=main&v='+Date.now(),{...options,signal:timeout()});
+  if(!old.ok)throw Error(apiError(old.status));
+  const file=await old.json();
+  if(file.encoding!=='base64'||typeof file.sha!=='string'||typeof file.content!=='string')throw Error('Не удалось проверить актуальный файл GitHub.');
+  const current=JSON.parse(decode(file.content));
+  if(bankValidation(current))throw Error('Опубликованный файл GitHub не прошёл проверку.');
+  if(serialize(current)===serialize(banks))return {unchanged:true};
+  if(baseline!==serialize(current))throw Error('Банки уже изменились в GitHub. Скачайте резервную копию черновика, загрузите актуальные банки и перенесите изменения, чтобы не потерять чужую работу.');
+  const response=await fetcher(API,{...options,signal:timeout(),method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({message:'Обновить банки слов Букводозера',content:encode(JSON.stringify(banks,null,2)+'\n'),sha:file.sha,branch:'main'})});
+  if(!response.ok)throw Error(apiError(response.status));
+  const result=await response.json();
+  if(!result.commit?.sha)throw Error('GitHub не подтвердил публикацию. Повторите попытку для проверки.');
+  return {sha:result.commit.sha};
+}
+export function mountInsertBanks(){
   const $=id=>document.getElementById('ib-'+id);
-  const el=Object.fromEntries(['export','reload','import','source','new','select','title','words','delete','form','validation','preview','summary','feedback','save','save-bottom','publish','publish-bottom'].map(k=>[k,$(k)]));
+  const el=Object.fromEntries(['export','reload','import','source','new','select','title','words','delete','form','validation','preview','summary','feedback','save','save-bottom','publish','publish-bottom','auth','token','confirm','cancel'].map(k=>[k,$(k)]));
   let banks=[],selected='',baseline=null,ready=false,loading=false,publishing=false,alive=true,controller=null,saved=false,lastRaw=null;
   let storage;try{storage=window.localStorage;lastRaw=storage.getItem(DRAFT_KEY)}catch{}
   const initialDraft=storage?readDraft(storage):null;
@@ -44,6 +87,7 @@ export function mountInsertBanks({publish}={}){
     }catch{saved=false;}
     return saved;
   }
+  function closeAuth(){el.token.value='';el.auth.hidden=true;}
   function render(refreshFields=false){
     const current=bank(),valid=ready&&!bankValidation(banks),writable=ready&&!busy();
     el.export.disabled=!valid||busy();el.reload.disabled=busy();el.import.disabled=busy();
@@ -52,7 +96,8 @@ export function mountInsertBanks({publish}={}){
     el.delete.disabled=!writable||banks.length<=1;
     el.title.disabled=!writable;el.words.disabled=!writable;
     el.save.disabled=el['save-bottom'].disabled=!writable;
-    el.publish.disabled=el['publish-bottom'].disabled=!publish||!valid||busy()||!dirty();
+    el.publish.disabled=el['publish-bottom'].disabled=!valid||busy()||!dirty();
+    el.confirm.disabled=!valid||busy()||!dirty();el.cancel.disabled=publishing;el.token.disabled=publishing;
     el.select.replaceChildren(...banks.map(b=>new Option(b.name.trim()||'Без названия',b.id)));
     el.select.value=selected;
     if(refreshFields&&current){el.title.value=current.name;el.words.value=current.words.join('\n');}
@@ -70,10 +115,10 @@ export function mountInsertBanks({publish}={}){
       }
     }else el.summary.textContent=loading?'Загрузка…':'Загрузите банки, чтобы начать.';
     el.validation.textContent=ready?(bankValidation(banks)||''):'';
-    if(publishing)el.source.textContent='Публикуем на сайте…';
-    else if(loading)el.source.textContent='Загружаем опубликованные банки…';
+    if(publishing)el.source.textContent='Публикуем в GitHub…';
+    else if(loading)el.source.textContent='Загружаем банки из GitHub…';
     else if(!ready)el.source.textContent='Банки не загружены.';
-    else if(!dirty())el.source.textContent='Опубликованная версия. Изменений нет.';
+    else if(!dirty())el.source.textContent='Опубликованная версия GitHub. Изменений нет.';
     else if(saved)el.source.textContent='Черновик сохранён на этом устройстве. Ещё не опубликован.';
     else el.source.textContent='Черновик не сохранился (хранилище недоступно или изменено в другой вкладке). Не закрывайте страницу.';
   }
@@ -84,9 +129,9 @@ export function mountInsertBanks({publish}={}){
     keep();render(true);
   }
   async function load(){
-    if(busy()||dirty()&&!confirm('Заменить черновик актуальными опубликованными банками? Неопубликованные правки будут удалены.'))return;
+    if(busy()||dirty()&&!confirm('Заменить черновик актуальными банками GitHub? Неопубликованные правки будут удалены.'))return;
     controller?.abort();controller=new AbortController();const request=controller;
-    loading=true;feedback('');render();
+    loading=true;closeAuth();feedback('');render();
     try{
       const value=await fetchBanks({signal:request.signal});
       if(!alive||request.signal.aborted)return;
@@ -110,23 +155,28 @@ export function mountInsertBanks({publish}={}){
   });
   for(const button of [el.save,el['save-bottom']])button.addEventListener('click',()=>{
     if(!ready||busy())return;
-    const ok=keep();render();feedback(ok?(publish?'Сохранено на этом устройстве. Для всех игроков нажмите «Опубликовать для всех».':'Сохранено на этом устройстве. Для публикации откройте кабинет автора и загрузите резервную копию.'):'Черновик не удалось сохранить. Не закрывайте страницу.',!ok);
+    const ok=keep();render();feedback(ok?'Сохранено на этом устройстве. Для всех игроков нажмите «Опубликовать для всех».':'Черновик не удалось сохранить. Не закрывайте страницу.',!ok);
   });
-  for(const button of [el.publish,el['publish-bottom']])button.addEventListener('click',async()=>{
-    if(!publish||!ready||busy()||!dirty()||bankValidation(banks))return;
-    if(!confirm('Опубликовать текущие банки для всех игроков?'))return;
+  for(const button of [el.publish,el['publish-bottom']])button.addEventListener('click',()=>{
+    if(!ready||busy()||bankValidation(banks)||!dirty())return;
+    el.auth.hidden=false;el.token.focus();el.auth.scrollIntoView({block:'nearest'});
+  });
+  el.cancel.addEventListener('click',closeAuth);
+  el.confirm.addEventListener('click',async()=>{
+    if(!ready||busy()||!dirty()||bankValidation(banks))return;
+    const token=el.token.value.trim();el.token.value='';
+    if(!token){feedback('Введите ключ доступа GitHub.',true);el.token.focus();return;}
     keep();publishing=true;controller?.abort();controller=new AbortController();const request=controller;
     render();feedback('');
     try{
-      const payload=clone(banks);
-      // The old editor's saved baseline was the serialized GitHub data; the seed preserves it.
-      await publish('insert',payload,baseline===null?null:JSON.parse(baseline),{signal:request.signal});
+      await publishBanks(banks,baseline,token,{signal:request.signal});
       if(!alive)return;
-      baseline=serialize(payload);keep();
-      feedback('Банки опубликованы. Игроки получат изменения при новом открытии игры.');
-    }catch(e){if(alive){feedback(e.name==='TimeoutError'||e.name==='TypeError'?'Не удалось связаться с базой. Повторите попытку; черновик не удалён.':e.message,true);}}
+      baseline=serialize(banks);keep();closeAuth();
+      feedback('Банки опубликованы в GitHub. На всех устройствах они появятся после обновления GitHub Pages и перезапуска игры (обычно в течение 10 минут).');
+    }catch(e){if(alive){feedback(e.name==='TimeoutError'||e.name==='TypeError'?'Не удалось связаться с GitHub. Повторите попытку; черновик не удалён.':e.message,true);}}
     finally{if(alive){publishing=false;render();}}
   });
+  el.token.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();el.confirm.click();}});
   el.export.addEventListener('click',()=>{
     if(!ready||busy()||bankValidation(banks))return;
     const blob=new Blob([JSON.stringify(banks,null,2)+'\n'],{type:'application/json;charset=utf-8'});
@@ -150,5 +200,5 @@ export function mountInsertBanks({publish}={}){
     banks=clone(initialDraft.banks);baseline=initialDraft.baseline;selected=banks.some(b=>b.id===initialDraft.selected)?initialDraft.selected:banks[0].id;
     ready=true;saved=true;render(true);feedback('Восстановлен черновик с этого устройства.');
   }else void load();
-  return {canLeave,cleanup(){alive=false;controller?.abort();window.removeEventListener('beforeunload',beforeUnload);window.removeEventListener('storage',storageChange);}};
+  return {canLeave,cleanup(){alive=false;controller?.abort();closeAuth();window.removeEventListener('beforeunload',beforeUnload);window.removeEventListener('storage',storageChange);}};
 }

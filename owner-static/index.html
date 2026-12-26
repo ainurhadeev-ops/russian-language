@@ -3,10 +3,10 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://a6621c1622da5b0289383b7fe049d389.supa.tatnet.cloud https://ainurhadeev-ops.github.io https://raw.githubusercontent.com; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://a6621c1622da5b0289383b7fe049d389.supa.tatnet.cloud https://ainurhadeev-ops.github.io https://raw.githubusercontent.com https://api.github.com; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Кабинет автора — Русский язык</title>
 <link rel="stylesheet" href="style.css?v=insertbanks2"><link rel="stylesheet" href="dashboard.css">
-<script defer src="content.js"></script><script type="module" src="auth-app.js?v=bankdb1"></script>
+<script defer src="content.js"></script><script type="module" src="auth-app.js?v=githubrestore1"></script>
 </head><body><div id="app"><main class="shell main"><p>Загрузка кабинета…</p><noscript>Для входа нужен JavaScript.</noscript></main></div>
 <template id="dashboard-template">
   <a class="skip" href="#overview">Перейти к содержанию</a>
@@ -38,7 +38,7 @@
         <div><h1>Дэшборд автора</h1><p id="dash-owner" class="lead">Обзор учебной базы и управление материалами</p></div>
         <a class="btn" href="#editor?tab=tasks">+ Добавить задание</a>
       </div>
-      <div class="dash-notice"><strong>Опубликованная база</strong><p>Тестовый кабинет владельца. Права и двухфакторная аутентификация проверены сервером. В этом кабинете пока нет данных учеников. Банки слов Букводозера публикуются прямо из кабинета. Для остальных учебных материалов пока требуется обновление файлов на GitHub.</p></div>
+      <div class="dash-notice"><strong>Опубликованная база</strong><p>Тестовый кабинет владельца. Права и двухфакторная аутентификация проверены сервером. В этом кабинете пока нет данных учеников. Изменения из редактора вступают в силу только после обновления файла на GitHub.</p></div>
       <div id="metrics" class="dash-metrics" aria-label="Сводка по учебному содержанию"></div>
       <section class="dash-section" aria-labelledby="create-heading">
         <div class="dash-section-heading"><h2 id="create-heading">Быстрые действия</h2></div>
@@ -112,12 +112,13 @@
     <div class="row"><a href="#overview">Дэшборд автора</a><a href="https://ainurhadeev-ops.github.io/russian-language/#/games">На сайт →</a><button type="button" class="btn quiet" data-logout>Выйти</button></div>
   </div></header>
   <main class="shell main">
-    <div class="gw-heading"><div><h1>Список слов Букводозера</h1><p class="lead">Добавляйте и удаляйте слова для одиночной тренировки и дуэли.</p></div><a class="btn secondary" href="https://ainurhadeev-ops.github.io/russian-language/games/buldozer/index.html?v=bankdb1" target="_blank" rel="noopener noreferrer">Открыть игру ↗</a></div>
+    <div class="gw-heading"><div><h1>Список слов Букводозера</h1><p class="lead">Добавляйте и удаляйте слова для одиночной тренировки и дуэли.</p></div><a class="btn secondary" href="https://ainurhadeev-ops.github.io/russian-language/games/buldozer/index.html?v=11" target="_blank" rel="noopener noreferrer">Открыть игру ↗</a></div>
     <div class="panel gw-publication">
-      <div class="row"><button id="gw-publish" class="btn" type="button" disabled>Опубликовать для всех</button><button id="gw-export" class="btn quiet" type="button" disabled>Скачать резервную копию</button><button id="gw-reload" class="btn secondary" type="button">Загрузить опубликованный список</button></div>
-      <p class="small muted" style="margin-top:12px">Список обновится у игроков при новом открытии игры после публикации.</p>
+      <div class="row"><button id="gw-export" class="btn" type="button" disabled>Выгрузить words.json</button><button id="gw-reload" class="btn secondary" type="button">Загрузить список из GitHub</button></div>
+      <p class="small muted" style="margin-top:12px">Чтобы опубликовать изменения, выгрузите файл и передайте его ChatGPT для обновления GitHub. Игра не меняется автоматически.</p>
       <p id="gw-source" class="small muted" role="status">Загружаем опубликованный список…</p>
       <label class="field">Загрузить ранее сохранённый words.json <input id="gw-import" type="file" accept=".json,application/json" disabled></label>
+      <p class="small"><a href="https://ainurhadeev-ops.github.io/russian-language/games/buldozer/words.json" target="_blank" rel="noopener noreferrer">Посмотреть опубликованный файл ↗</a></p>
     </div>
     <div class="gw-layout section">
       <section class="panel" aria-labelledby="gw-add-heading">
@@ -144,11 +145,16 @@
     <div class="row"><a href="#overview">Дэшборд автора</a><a href="#game-words">Составь слово</a><button type="button" class="btn quiet" data-logout>Выйти</button></div>
   </div></header>
   <main class="shell main">
-    <div class="gw-heading"><div><h1>Банки слов · Вставь букву</h1><p class="lead">Один банк — один список слов с обозначенными пропусками.</p></div><a class="btn secondary" href="https://ainurhadeev-ops.github.io/russian-language/games/buldozer/index.html?v=bankdb1" target="_blank" rel="noopener noreferrer">Открыть игру ↗</a></div>
+    <div class="gw-heading"><div><h1>Банки слов · Вставь букву</h1><p class="lead">Один банк — один список слов с обозначенными пропусками.</p></div><a class="btn secondary" href="https://ainurhadeev-ops.github.io/russian-language/games/buldozer/index.html?v=11" target="_blank" rel="noopener noreferrer">Открыть игру ↗</a></div>
     <div class="panel gw-publication">
       <div class="row"><button id="ib-save" type="button" class="btn" disabled>Сохранить банк</button><button id="ib-publish" type="button" class="btn secondary" disabled>Опубликовать для всех</button></div>
       <p class="small muted" style="margin-top:12px">Черновик автоматически сохраняется на этом устройстве. После публикации банки станут доступны всем игрокам.</p>
-      <div class="row"><button id="ib-export" type="button" class="btn quiet" disabled>Скачать резервную копию</button><button id="ib-reload" type="button" class="btn quiet">Загрузить опубликованные банки</button></div>
+      <div id="ib-auth" hidden class="note">
+        <label class="field">Ключ доступа GitHub <input id="ib-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512"></label>
+        <p class="small muted">Нужен fine-grained token только для репозитория russian-language с правом Contents: Read and write. Ключ не сохраняется и отправляется только в GitHub. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Создать ключ ↗</a></p>
+        <div class="row"><button id="ib-confirm" type="button" class="btn">Подтвердить публикацию</button><button id="ib-cancel" type="button" class="btn quiet">Отмена</button></div>
+      </div>
+      <div class="row"><button id="ib-export" type="button" class="btn quiet" disabled>Скачать резервную копию</button><button id="ib-reload" type="button" class="btn quiet">Загрузить из GitHub</button></div>
       <p id="ib-source" role="status" class="small muted">Загрузка…</p>
       <label class="field">Загрузить сохранённый файл <input id="ib-import" type="file" accept=".json,application/json" disabled></label>
       <p id="ib-feedback" role="status" class="small muted"></p>

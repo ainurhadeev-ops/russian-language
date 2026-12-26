@@ -3,9 +3,8 @@ import {makeAPI,selectFactor,hasOtherVerified} from './auth-api.js';
 import {makeRemember,REMEMBER_KEY} from './remember-session.js';
 import {mountDashboard} from './dashboard-view.js';
 import {mountEditor} from './editor-view.js';
-import {mountGameWords} from './game-words-view.js?v=bankdb1';
-import {writeBank} from './bank-api.js?v=1';
-import {mountInsertBanks} from './insert-banks-view.js?v=bankdb1';
+import {mountGameWords} from './game-words-view.js?v=githubrestore1';
+import {mountInsertBanks} from './insert-banks-view.js?v=githubrestore1';
 import {mountSentenceBanks} from './sentence-banks-view.js';
 const app=document.getElementById('app');
 // Never present a password form on GitHub Pages or non-HTTPS origins.
@@ -97,11 +96,6 @@ async function roleCheck(expected){
   const token=session.token;
   try{return await api.status(token)===expected&&r===run&&valid()}catch{return false}
 }
-async function publishBuldozerBank(kind,banks,expected,options={}){
-  const r=run;
-  if(phase!=='owner'||!await roleCheck('owner')||r!==run||!valid())throw Error('Сеанс истёк. Войдите в кабинет снова.');
-  return writeBank(kind,banks,expected,session.token,options);
-}
 async function prepareMFA(){
   if(!await roleCheck('owner_mfa_required')){reset('Сессия истекла или проверка прав не пройдена.');return}
   try{
@@ -142,8 +136,8 @@ async function renderRoute(){
   clearView();app.replaceChildren(document.getElementById(sentenceBanks?'sentence-banks-template':insertBanks?'insert-banks-template':gameWords?'game-words-template':editor?'editor-template':'dashboard-template').content.cloneNode(true));
   currentEditor=editor;currentHash=hash;
   if(sentenceBanks)disposer=mountSentenceBanks();
-  else if(insertBanks)disposer=mountInsertBanks({publish:publishBuldozerBank});
-  else if(gameWords)disposer=mountGameWords({publish:publishBuldozerBank});
+  else if(insertBanks)disposer=mountInsertBanks();
+  else if(gameWords)disposer=mountGameWords();
   else if(editor)disposer=mountEditor(new URLSearchParams(hash.split('?')[1]||''));
   else{
     document.body.classList.add('dashboard');disposer={cleanup:mountDashboard()};

@@ -2,21 +2,26 @@
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://a6621c1622da5b0289383b7fe049d389.supa.tatnet.cloud; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://ainurhadeev-ops.github.io https://raw.githubusercontent.com https://api.github.com; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Букводозер — редактор банков слов</title>
 <link rel="stylesheet" href="style.css?v=insertbanks2">
-<script type="module" src="insert-banks-page.js?v=bankdb1"></script>
+<script type="module" src="insert-banks-page.js?v=githubrestore1"></script>
 </head><body>
   <header class="header"><div class="shell header-inner">
     <a class="brand" href="../"><span class="brand-mark">Аа</span><strong>Русский язык</strong></a>
-    <div class="row"><a href="../games/buldozer/">Вернуться в игру</a><a href="https://russian-language.tatnet.app/#insert-banks">Кабинет автора</a></div>
+    <div class="row"><a href="../games/buldozer/">Вернуться в игру</a><a href="https://russian-language.tatnet.app/#overview">Кабинет автора</a></div>
   </div></header>
   <main class="shell main">
-    <div class="gw-heading"><div><h1>Банки слов · Вставь букву</h1><p class="lead">Один банк — один список слов с обозначенными пропусками.</p></div><a class="btn secondary" href="https://ainurhadeev-ops.github.io/russian-language/games/buldozer/index.html?v=bankdb1" target="_blank" rel="noopener noreferrer">Открыть игру ↗</a></div>
+    <div class="gw-heading"><div><h1>Банки слов · Вставь букву</h1><p class="lead">Один банк — один список слов с обозначенными пропусками.</p></div><a class="btn secondary" href="https://ainurhadeev-ops.github.io/russian-language/games/buldozer/index.html?v=11" target="_blank" rel="noopener noreferrer">Открыть игру ↗</a></div>
     <div class="panel gw-publication">
       <div class="row"><button id="ib-save" type="button" class="btn" disabled>Сохранить банк</button><button id="ib-publish" type="button" class="btn secondary" disabled>Опубликовать для всех</button></div>
-      <p class="small muted" style="margin-top:12px">Здесь можно сохранить или скачать черновик. Для публикации откройте <a href="https://russian-language.tatnet.app/#insert-banks">защищённый кабинет автора</a> и при необходимости загрузите туда резервную копию.</p>
-      <div class="row"><button id="ib-export" type="button" class="btn quiet" disabled>Скачать резервную копию</button><button id="ib-reload" type="button" class="btn quiet">Загрузить опубликованные банки</button></div>
+      <p class="small muted" style="margin-top:12px">Черновик автоматически сохраняется на этом устройстве. После публикации банки станут доступны всем игрокам.</p>
+      <div id="ib-auth" hidden class="note">
+        <label class="field">Ключ доступа GitHub <input id="ib-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512"></label>
+        <p class="small muted">Нужен fine-grained token только для репозитория russian-language с правом Contents: Read and write. Ключ не сохраняется и отправляется только в GitHub. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Создать ключ ↗</a></p>
+        <div class="row"><button id="ib-confirm" type="button" class="btn">Подтвердить публикацию</button><button id="ib-cancel" type="button" class="btn quiet">Отмена</button></div>
+      </div>
+      <div class="row"><button id="ib-export" type="button" class="btn quiet" disabled>Скачать резервную копию</button><button id="ib-reload" type="button" class="btn quiet">Загрузить из GitHub</button></div>
       <p id="ib-source" role="status" class="small muted">Загрузка…</p>
       <label class="field">Загрузить сохранённый файл <input id="ib-import" type="file" accept=".json,application/json" disabled></label>
       <p id="ib-feedback" role="status" class="small muted"></p>

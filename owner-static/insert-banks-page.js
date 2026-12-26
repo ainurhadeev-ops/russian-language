@@ -1,2 +1,2 @@
-import {mountInsertBanks} from './insert-banks-view.js?v=bankdb1';
+import {mountInsertBanks} from './insert-banks-view.js?v=githubrestore1';
 mountInsertBanks();

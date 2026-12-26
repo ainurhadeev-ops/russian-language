@@ -193,7 +193,7 @@
   <img class="square-poster" src="poster.webp" alt="Square Jump — жёлтый герой прыгает по цветным платформам" width="1672" height="941" fetchpriority="high">
   <div class="square-menu-copy">
   <h1>Square Jump</h1>
-  <p>Прыгай по платформам как можно выше!</p>
+  <p>Прыгай выше! Проходи сквозь края экрана и отскакивай от врагов сверху.</p>
   <button class="btn" id="newGameBtn">Новая игра</button>
   <button class="btn secondary" id="settingsBtn">Настройки</button>
   <a class="games-back" href="../../#/games">← Все игры</a>
@@ -423,6 +423,21 @@
 
   function rand(min, max) { return Math.random() * (max - min) + min; }
 
+  // Края поля соединены: сохраняем остаток перемещения при переходе.
+  function wrapPlayerX(x) {
+    const center = x + PLAYER_W / 2;
+    return ((center % W + W) % W) - PLAYER_W / 2;
+  }
+
+  // При пересечении края видимая часть героя участвует в столкновениях с обеих сторон.
+  function playerOverlapsX(left, right, inset = 0) {
+    for (const offset of [-W, 0, W]) {
+      const x = player.x + offset;
+      if (x + PLAYER_W - inset > left && x + inset < right) return true;
+    }
+    return false;
+  }
+
   function reset() {
     player = {
       x: W / 2 - PLAYER_W / 2,
@@ -539,8 +554,7 @@
   canvas.addEventListener('pointermove', e => {
     if (!running || controlMode !== 'tap' || !touchActive) return;
     const dx = (e.clientX - touchStartX) / fieldScale;
-    player.x = touchStartPlayerX + dx * 1.4;
-    player.x = Math.max(-PLAYER_W * 0.3, Math.min(W - PLAYER_W * 0.7, player.x));
+    player.x = wrapPlayerX(touchStartPlayerX + dx * 1.4);
   });
   canvas.addEventListener('pointerup', () => { touchActive = false; });
   canvas.addEventListener('pointercancel', () => { touchActive = false; });
@@ -578,8 +592,7 @@
       if (!touchActive) player.vx = 0;
     }
 
-    if (player.x + PLAYER_W < 0) player.x = W;
-    if (player.x > W) player.x = -PLAYER_W;
+    player.x = wrapPlayerX(player.x);
 
     player.vy += GRAVITY * dt;
     const prevY = player.y;
@@ -610,6 +623,7 @@
     }
 
     for (const e of enemies) {
+      e.prevY = e.y;
       if (e.type === 'vertical') {
         e.phase += dt * (e.speed / 40);
         e.y = e.baseY + Math.sin(e.phase) * e.range * 0.5;
@@ -623,6 +637,36 @@
       }
     }
 
+    // Приземление сверху на врага работает как пружина.
+    // Сравниваем старую и новую высоту, в том числе для движущегося врага.
+    if (player.vy > 0) {
+      const prevBottom = prevY + PLAYER_H;
+      const bottom = player.y + PLAYER_H;
+      let stomped = null;
+      let earliest = Infinity;
+      for (const e of enemies) {
+        const before = e.prevY - prevBottom;
+        const after = bottom - e.y;
+        if (before >= -4 && after >= 0 && before + after > 0 &&
+            playerOverlapsX(e.x + 4, e.x + e.w - 4, 6)) {
+          const contact = Math.max(0, before) / (before + after);
+          if (contact < earliest) { earliest = contact; stomped = e; }
+        }
+      }
+      // Если платформа оказалась выше врага, сначала срабатывает платформа.
+      if (stomped && !platforms.some(p => !p.broken && p.y < stomped.y &&
+          bottom >= p.y && prevBottom <= p.y + 10 &&
+          playerOverlapsX(p.x + 4, p.x + PLATFORM_W - 4))) {
+        player.y = stomped.y - PLAYER_H;
+        player.vy = JUMP_VELOCITY * SPRING_MULTIPLIER;
+        player.flipActive = true;
+        player.flipTime = 0;
+        player.flipDir = player.vx < 0 ? -1 : 1;
+        player.rotation = 0;
+        sfxSpring();
+      }
+    }
+
     // Столкновения с платформами
     if (player.vy > 0) {
       for (const p of platforms) {
@@ -630,7 +674,7 @@
         const playerBottom = player.y + PLAYER_H;
         const playerPrevBottom = prevY + PLAYER_H;
         if (playerBottom >= p.y && playerPrevBottom <= p.y + 10) {
-          if (player.x + PLAYER_W > p.x + 4 && player.x < p.x + PLATFORM_W - 4) {
+          if (playerOverlapsX(p.x + 4, p.x + PLATFORM_W - 4)) {
             let jumpV = JUMP_VELOCITY;
             let usedSpring = false;
 
@@ -665,10 +709,10 @@
     }
 
     // Столкновение с противниками
-    const px = player.x + 6, py = player.y + 6;
-    const pw = PLAYER_W - 12, ph = PLAYER_H - 12;
+    const py = player.y + 6;
+    const ph = PLAYER_H - 12;
     for (const e of enemies) {
-      if (px < e.x + e.w - 4 && px + pw > e.x + 4 &&
+      if (playerOverlapsX(e.x + 4, e.x + e.w - 4, 6) &&
           py < e.y + e.h - 4 && py + ph > e.y + 4) {
         sfxHitEnemy();
         gameOver('Столкновение с противником!');
@@ -761,6 +805,13 @@
     for (const e of enemies) drawEnemy(e);
 
     drawPlayer();
+    // Отрисовываем вторую видимую часть при переходе через край.
+    if (player.x < 0 || player.x + PLAYER_W > W) {
+      ctx.save();
+      ctx.translate(player.x < 0 ? W : -W, 0);
+      drawPlayer();
+      ctx.restore();
+    }
   }
 
   function drawEnemy(e) {
@@ -941,7 +992,7 @@
     overlay.classList.add('start-screen');
     settings.classList.add('hidden');
     overlay.querySelector('h1').textContent = 'Square Jump';
-    overlay.querySelector('p').innerHTML = 'Прыгай по платформам как можно выше!';
+    overlay.querySelector('p').innerHTML = 'Прыгай выше! Проходи сквозь края экрана и отскакивай от врагов сверху.';
     newGameBtn.textContent = 'Новая игра';
     settingsBtn.textContent = 'Настройки';
   }
